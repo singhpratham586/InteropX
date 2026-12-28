@@ -46,3 +46,11 @@ timezone database (system data or the optional tzdata package). Target checks
 cover types, required fields, minimum and maximum values, length, array item
 types, enums and selected formats. No arbitrary expressions or regex supplied
 by the connector are executed.
+
+## Validation
+
+`validate(rules, source_fields, target_fields)` returns blocking diagnostics.
+A recommendation or manual edit may only be compiled after resolving unknown
+paths, target collisions, missing required targets, incompatible conversions,
+invalid constant outputs, unknown parameters and incomplete enum maps.
+Runtime checks apply to the actual converted values even after static review.
