@@ -1,7 +1,7 @@
 """Tenant-scoped JSON actions, all writes inside the request transaction."""
 import json
 
-from . import access, catalog, engine
+from . import access, catalog, engine, versions
 from .store import Fault, dump
 
 
@@ -24,10 +24,24 @@ def state(db, user, member, extras):
         workspace=member, workspaces=access.roles(db, user),
         connectors=catalog.connectors(db, w), mappings=current["mappings"], sourceId=current["sourceId"],
         targetId=current["targetId"], mappingVersion=current["version"], mappingHistory=history,
-        adapters=[], executions=[], audit=audit, drift=[], repair=None, benchmark=None, **extras)
+        adapters=versions.list_adapters(db, w), executions=[], audit=audit, drift=[], repair=None,
+        benchmark=latest_benchmark(db, w), **extras)
+
+
+def latest_benchmark(db, w):
+    row = db.execute('SELECT data FROM benchmarks WHERE workspace=? ORDER BY id DESC LIMIT 1', (w,)).fetchone()
+    return json.loads(row[0]) if row else None
 
 
 def action(db, user, w, data):
+    op = data["action"]
+    if op in {"recommend", "preview", "saveMapping", "generate"}:
+        return versions.map_action(db, user, w, data)
+    if op == "benchmark":
+        result = engine.benchmark()
+        db.execute("INSERT INTO benchmarks(workspace,data,created) VALUES (?,?,?)", (w, dump(result), catalog.now()))
+        catalog.event(db, w, user, op, "Ran local benchmark suite")
+        return dict(message="Benchmark results saved.")
     raise Fault("Unknown operation.")
 
 
