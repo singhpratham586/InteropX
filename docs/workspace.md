@@ -21,3 +21,9 @@ Transformations previews an editable JSON input against the draft. Use Run previ
 ## Testing and activation
 
 Select an adapter in Test sandbox, run Standard validation and inspect the assertions. The other scenarios inject failures or replay an editable batch. Open Deployments to request approval. Review the exact specification before approving. Stage, activate and choose Run transfer to write to the simulated target. Suspend pauses a version. Rollback restores an earlier configuration and leaves existing target records in place.
+
+## Operations
+
+The command centre displays the selected mapping and stored activity. Reliability divides transferred records by transferred and failed records, excluding blocked duplicates. Metrics use the run history returned for this workspace. The most recent 30 runs appear in the volume chart. Click a bar to inspect its execution. Monitoring and Audit log provide filtering, search and paged event details.
+
+Operational views poll every five seconds while the tab is visible and the user is outside a dialog or filter. A newer action supersedes any outstanding refresh.

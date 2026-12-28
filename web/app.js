@@ -4,7 +4,8 @@ import { $, $$, esc, icon, groups, tabs, button, onlyIcon, option, empty, link }
 import { mapping } from './app-studio.js'
 import { transformations, adapters } from './app-build.js'
 import { sandbox, deployments } from './app-release.js'
-const views = { sandbox, deployments, transformations, adapters, mapping,}
+import { dashboard, monitoring, audit } from './app-ops.js'
+const views = { dashboard, monitoring, audit, sandbox, deployments, transformations, adapters, mapping,}
 const modal = $('#modal')
 let workspace = localStorage.getItem('ix.workspace') || ''
 let state, pending = false, sequence = 0, timer
@@ -263,3 +264,22 @@ modal.addEventListener('click',e=>{ if(e.target === modal && !pending) modal.clo
 window.addEventListener('popstate',()=>{ modal.close(); paint() })
 if (/^\/app\/?$/.test(location.pathname)) history.replaceState({}, '', '/app/dashboard')
 load()
+
+// Poll read-heavy views only. A later user action always wins over an earlier response.
+setInterval(async()=>{
+  if (!state || pending || document.hidden || modal.open || !['dashboard','monitoring','audit','drift'].includes(route())) return
+  if (document.activeElement?.matches('input,select,textarea')) return
+  const seq=++sequence, page=route()
+  try {
+    const result = await request(address('/api/state'))
+    if (seq!==sequence || page!==route() || modal.open || document.activeElement?.matches('input,select,textarea')) return
+    if (result.audit[0]?.id !== state.audit[0]?.id || result.executions[0]?.id !== state.executions[0]?.id) {
+      state=result
+      paint()
+    }
+  } catch (e) {
+    if (seq!==sequence) return
+    if (e.code===401) signIn()
+    else feedback('Live updates paused. Retrying in five seconds.',true)
+  }
+},5000)
