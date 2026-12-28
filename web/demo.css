@@ -1,0 +1,63 @@
+#demo { max-width:1080px }
+#demo .intro { max-width:600px }
+.playground { border:1px solid #303035; box-shadow:0 36px 100px #0007; background:#0d0d0f; margin-top:46px; border-radius:18px; padding: clamp(20px,3.3vw,48px) }
+.relations, .schema-head { --field: 37%; display:grid; grid-template-columns:var(--field) 1fr var(--field) }
+.schema-head { margin-bottom:16px; font-size:19px; letter-spacing:-.03em }
+.schema-head span:last-child { grid-column:3 }
+.sources, .targets { min-width:0; display:grid; gap:12px }
+.relations button { position:relative; border:1px solid #323237; height:70px; border-radius:8px; background:#171719; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-content:center; align-items:center; text-align:left; font:15px var(--mono); padding:0 18px }
+.relations code { color:#aaaab3; font:14px var(--mono); grid-column:1/-1; white-space:pre; text-overflow:ellipsis; overflow:hidden }
+.relations small { color:var(--muted); font-size:12px }
+.relations button:after { content:""; position:absolute; top:calc(50% - 4px); right:-4.5px; border:2px solid #a7a6af; background:#111; border-radius:50%; width:9px; height:9px }
+.targets button:after { left:-4.5px; right:auto }
+.relations button:is(:hover,.chosen) { background:#2a1717; border-color:#d94a3a }
+.relations .chosen:after { border-color:#ff7566; box-shadow:0 0 12px var(--red) }
+.relations button.broken { border-color:#fcad5f }
+.relations .broken code, .demo-commands .problem { color:#ffb673 }
+.wires { width:100%; height:316px }
+.wires path { fill:none; stroke:#46444a; stroke-width:1.5; vector-effect:non-scaling-stroke }
+.wires .chosen path, .wires g:hover path { stroke:#ff6659 }
+.wires .broken path { stroke:#ffb673; stroke-dasharray:4 6 }
+.wires g .packet { stroke:#fff; stroke-width:2.3; stroke-dasharray:4 340; stroke-dashoffset:4; opacity:.6; animation: transfer 3.5s linear infinite }
+.wires g:nth-child(even) .packet { animation-delay:-1.8s }
+.wires g.chosen .packet { filter:drop-shadow(0 0 4px var(--red)); opacity:1; stroke-dasharray:7 140; animation-duration:2.4s; animation-name:transfer-fast }
+.wires g .hit { stroke:transparent; stroke-width:17; cursor:pointer }
+.wires g.broken .packet { display:none }
+@keyframes transfer { to{stroke-dashoffset:-340} }
+@keyframes transfer-fast { to{stroke-dashoffset:-143} }
+.edit-rule { display:grid; grid-template-columns:37% 1fr; gap:6%; padding:27px 0; border-block:var(--edge); margin-block:30px 22px }
+.edit-rule label { display:block; color:#ccc; margin-bottom:10px; font:14px var(--mono) }
+.edit-rule input { width:100%; background:#070708; padding:13px; border:1px solid #45454a; border-radius:6px; font:16px var(--mono) }
+.edit-rule input[aria-invalid="true"] { border-color:#ffb673 }
+.edit-rule strong { display:flex; align-items:center; gap:9px; margin-bottom:8px; font-size:18px; font-weight:500 }
+.edit-rule svg { color:var(--hot) }
+.edit-rule p { color:#bcbcc4; line-height:1.48 }
+.demo-commands { display:flex; align-items:center; gap:16px }
+.demo-commands .btn { min-height:44px; padding-inline:21px; font-size:15px }
+#demo-state { color:#a6eace; margin-right:auto; font:14px var(--mono) }
+#demo-state.problem { color:#ffb673 }
+#reset-demo { color:#ccc; padding:10px; font-size:15px }
+#reset-demo:hover { color:white }
+@media(max-width:860px) {
+  .relations,.schema-head { --field:40% }
+  .relations small { display:none }
+  .relations button { padding-inline:12px; font-size:14px; display:flex; flex-direction:column; align-items:stretch; justify-content:center; min-width:0 }
+  .relations code { display:block }
+  .edit-rule { grid-template-columns:40% 1fr }
+}
+@media(max-width:710px) {
+  .playground { margin-top:30px; padding:22px 14px }
+  .relations,.schema-head { --field:43% }
+  .relations button { padding-inline:8px; font-size:clamp(11px,2.9vw,14px); overflow-wrap:anywhere }
+  .relations code { font-size:12px }
+  .schema-head { font-size:16px; align-items:end }
+  .edit-rule { grid-template-columns:100%; gap:22px }
+  .demo-commands { flex-wrap:wrap; gap:8px }
+  .demo-commands .btn { padding-inline:14px; font-size:14px }
+  #demo-state { width:100%; margin-bottom:10px }
+  #reset-demo { padding-inline:4px; font-size:14px; margin-right:auto }
+}
+@media(max-width:370px) {
+  .playground { margin-inline:-10px }
+  .demo-commands .btn { padding-inline:11px; font-size:13px }
+}

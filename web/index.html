@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/shared.css">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/tour.css">
+  <link rel="stylesheet" href="/demo.css">
   <script type="module" src="/site.js"></script>
 </head>
 <body>
@@ -91,7 +92,33 @@
         </div>
       </div>
     </section>
-    <!-- demo -->
+    <section id="demo" class="chapter" aria-labelledby="demo-heading">
+      <div class="reveal">
+        <div class="eyebrow">Live demo · Simulated data</div>
+        <h2 id="demo-heading">Try a <em>transformation.</em></h2>
+        <p class="intro">Select a field to edit its value. Follow the connection to see what the receiving system gets.</p>
+      </div>
+      <div class="playground reveal">
+        <div class="schema-head">
+          <span>Legacy CRM</span><span>Customer database</span>
+        </div>
+        <div class="relations">
+          <div class="sources"></div>
+          <svg class="wires" aria-hidden="true" viewBox="0 0 200 316" preserveAspectRatio="none"></svg>
+          <div class="targets"></div>
+        </div>
+        <div class="edit-rule">
+          <div><label for="test-value" id="test-label">Source value</label><input id="test-value" spellcheck="false" autocomplete="off" maxlength="80" aria-describedby="rule-description"></div>
+          <div id="rule-description" aria-live="polite"></div>
+        </div>
+        <div class="demo-commands">
+          <span id="demo-state" role="status"></span>
+          <button id="reset-demo">Reset</button>
+          <button id="bad-demo" class="btn secondary">Try invalid data</button>
+          <button id="run-demo" class="btn primary" data-magnetic>Run test</button>
+        </div>
+      </div>
+    </section>
     <section class="endcap reveal">
       <div class="eyebrow">InteropX</div>
       <h2>Connect your <em>first system.</em></h2>
