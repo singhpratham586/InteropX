@@ -3,7 +3,8 @@ import { $, $$, esc, icon, groups, tabs, button, onlyIcon, option, empty, link }
 
 import { mapping } from './app-studio.js'
 import { transformations, adapters } from './app-build.js'
-const views = { transformations, adapters, mapping,}
+import { sandbox, deployments } from './app-release.js'
+const views = { sandbox, deployments, transformations, adapters, mapping,}
 const modal = $('#modal')
 let workspace = localStorage.getItem('ix.workspace') || ''
 let state, pending = false, sequence = 0, timer

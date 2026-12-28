@@ -1,0 +1,105 @@
+import { $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
+import { inspect, download } from './app-build.js'
+
+const suites = {normal:'Standard validation', missing:'Missing field', invalid:'Invalid type', malformed:'Malformed event', duplicate:'Duplicate record', timeout:'Source timeout', partial:'Partial failure', custom:'Custom batch'}
+const selected = ({local,s,query}) => s.adapters.find(a=>a.id===(query.get('id')||local.sandboxId)) || s.adapters[0]
+const none = ()=>empty('Generate an adapter first','Review the current mapping to create an immutable draft.',link('adapters','Review adapter','adapters','primary'),'adapters')
+const idAttr = a => `data-id="${esc(a.id)}"`
+const testLink = a => `<a class="btn small" href="/app/sandbox?id=${encodeURIComponent(a.id)}">${icon('sandbox',16)}Open sandbox</a>`
+function actions(a,s) {
+  const control = (action,label,glyph,css='primary')=>button(action,label,glyph,'small '+css,idAttr(a))
+  if (a.spec.mappingVersion!==s.mappingVersion && !['active','superseded','rejected'].includes(a.status)) return status('Mapping changed','warn')+' '+link('adapters','New adapter','plus','small')
+  const choices = {
+    draft:testLink(a), validated:control('request','Request approval','audit'),
+    pending:control('reject','Reject','close','danger')+control('approve','Approve','check'),
+    approved:control('stage','Stage','deployments'), staged:control('activate','Activate','play'),
+    active:control('suspend','Suspend','pause','')+control('run','Run transfer','play'),
+    rejected:link('adapters','New adapter','plus','small'), suspended:control('activate','Resume','play'),
+    superseded:control('rollback','Roll back','refresh','')
+  }
+  return choices[a.status] || ''
+}
+const decisions = {
+  approve:['Approve adapter','Approval applies only to this immutable specification and its passed validation suite. Review the rules below before continuing.'],
+  reject:['Reject adapter','This version will be closed. Any changes will need a new draft and validation.'],
+  activate:['Activate adapter','Make this the active configuration. Only an explicit transfer will write records to the simulated target.'],
+  suspend:['Suspend adapter','This will pause transfers until you reactivate the configuration.'],
+  rollback:['Restore adapter','Restore this previously approved configuration. Records already written to the target will remain.']
+}
+export async function release(ctx,name,el) {
+  const id = el.dataset.id
+  const a = ctx.s.adapters.find(v=>v.id===id)
+  if (name==='inspect') return inspect(ctx,id)
+  if (name==='export') return download(ctx,id)
+  if (name==='case') {
+    const c = selected(ctx).tests.cases[+el.dataset.index]
+    return ctx.dialog(c.name,`<div class="stack">${status(c.passed?'passed':'failed')}<p class="bad">${esc(c.error)}</p>
+      <h3>Input</h3><pre>${json(c.input)}</pre><div class="split"><div><h3>Expected</h3><pre>${json(c.expected)}</pre></div>
+      <div><h3>Actual</h3><pre>${json(c.actual)}</pre></div></div></div>`,'wide')
+  }
+  if (name==='request' || name==='stage' || name==='run') return ctx.act(name,{id},name==='run'?'monitoring':'deployments')
+  if (name in decisions) {
+    const [title,description] = decisions[name]
+    return ctx.confirm(`${title} v${a.version}?`,`<div class="stack"><p>${description}</p>
+      <div>Mapping v${a.spec.mappingVersion} · ${a.spec.mappings.length} rules · ${time(a.created)}</div>
+      ${name==='approve' ? table(['Source','Operation','Target'],a.spec.mappings.map(r=>[esc(r.source),esc(r.op),esc(r.target)])) : ''}</div>`,
+      title,()=>ctx.act(name,{id},'deployments'))
+  }
+}
+export const sandbox = {
+  render(ctx) {
+    const a = selected(ctx)
+    const title = head('Test sandbox','Replay records in isolation. Only a standard validation run can qualify a draft.',link('deployments'))
+    if (!a) return title + none()
+    const source = ctx.s.connectors.find(c=>c.id===a.spec.sourceId)
+    const scenario = ctx.local.scenario || 'normal'
+    const t = a.tests
+    return title + `<form id="suite" class="stack panel pad">
+      <div class="row"><label>Adapter version<select id="adapter" name="id">${ctx.s.adapters.map(v=>option(v.id,`v${v.version} · ${v.status}`,a.id)).join('')}</select></label>
+      <label>Scenario<select id="scenario" name="scenario">${Object.entries(suites).map(([k,v])=>option(k,v,scenario)).join('')}</select></label>
+      <button class="btn primary" style="align-self:end;min-height:40px">${icon('play',16)}Run tests</button></div>
+      <div id="custom" ${scenario==='custom'?'':'hidden'}><label>Input records · JSON array<textarea name="records" rows="7">${json(ctx.local.batch||source.records.slice(0,3))}</textarea></label></div>
+      <div class="spread"><p>${esc(source.name)} · ${source.records.length} sample records · ${a.spec.mappings.length} rules</p>
+      <div class="controls">${actions(a,ctx.s).replace(testLink(a),'')}</div></div></form>`
+      + (t ? panel('Latest results',table(['Test','Outcome','Assertion','Time',''],t.cases.map((c,i)=>[
+            esc(c.name),status(c.passed?'passed':'failed'),esc(c.error || 'Contract satisfied'),esc(c.ms)+' ms',
+            button('case','Inspect','search','small',`data-index="${i}"`)
+          ])),status(t.passed?'passed':'failed')+`<span class="muted">${t.cases.filter(c=>c.passed).length}/${t.cases.length} passed · ${t.coverage}% coverage</span>`)
+      : panel('Latest results',empty('Ready to test','Run the standard suite to inspect input, expected and actual values.','','sandbox')))
+  },
+  mount(ctx) {
+    if (!$('#adapter')) return
+    $('#adapter').onchange = e=>{
+      ctx.local.sandboxId=e.target.value
+      delete ctx.local.batch
+      ctx.go('sandbox')
+    }
+    $('#scenario').onchange=e=>{
+      ctx.local.scenario=e.target.value
+      $('#custom').hidden=e.target.value!=='custom'
+    }
+  },
+  submit(ctx,form,{id,scenario,records}) {
+    const params = {id,scenario}
+    if (scenario==='custom') {
+      ctx.local.batch = JSON.parse(records)
+      params.records = ctx.local.batch
+      params.scenario = 'normal'
+    }
+    return ctx.act('test',params)
+  },action:release
+}
+export const deployments = {
+  render({s}) {
+    const title = head('Deployments','Validate, approve and stage each version before activation.',link('adapters','New adapter','plus'))
+    if (!s.adapters.length) return title + none()
+    const detail = table(['Version','Created','Mapping','Status','Actions'],s.adapters.map(a=>[
+      button('inspect','Adapter v'+a.version,'adapters','small quiet',idAttr(a)),time(a.created),'v'+a.spec.mappingVersion,status(a.status),`<div class="controls">${actions(a,s)}</div>`
+    ]))
+    const past = s.audit.filter(e=>['request','approve','reject','stage','activate','rollback','suspend'].includes(e.action))
+    return title + panel('Release controls',detail,link('monitoring','Monitor','monitoring','small'))
+      + (past.length ? panel('Release history',table(['Time','Adapter','Action','Actor','Details'],past.slice(0,20).map(e=>[
+        time(e.time),'v'+e.version,esc(e.action),esc(e.actor.slice(0,10)),esc(e.detail)
+      ]))) : '')
+  },action:release
+}

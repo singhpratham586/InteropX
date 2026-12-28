@@ -17,3 +17,7 @@ Drag an input field onto a target, or select the input then the output using key
 ## Review and generate
 
 Transformations previews an editable JSON input against the draft. Use Run preview after typing. Review the rules on Adapters and choose Review & generate, then confirm. A generated specification is immutable and downloadable from version history.
+
+## Testing and activation
+
+Select an adapter in Test sandbox, run Standard validation and inspect the assertions. The other scenarios inject failures or replay an editable batch. Open Deployments to request approval. Review the exact specification before approving. Stage, activate and choose Run transfer to write to the simulated target. Suspend pauses a version. Rollback restores an earlier configuration and leaves existing target records in place.
