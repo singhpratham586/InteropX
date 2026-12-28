@@ -1,0 +1,63 @@
+"""Tenant-scoped JSON actions, all writes inside the request transaction."""
+import json
+
+from . import access, catalog, engine
+from .store import Fault, dump
+
+
+def label(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 64 or not value.isprintable():
+        raise Fault("Use a name of 1–64 printable characters.")
+    return value.strip()
+
+
+def state(db, user, member, extras):
+    w = member["id"]
+    history = catalog.history(db, w)
+    current = history[0]
+    audit = [dict(row) for row in db.execute("""
+        SELECT timestamp time,actor,action,detail,workspace,version,correlation,id
+        FROM audit WHERE workspace=? ORDER BY id DESC LIMIT 250""", [w])]
+    return dict(
+        user=dict(name=db.execute("SELECT name FROM users WHERE id=?", (user,)).fetchone()[0],
+                  role=member["role"], demo=user != "admin"),
+        workspace=member, workspaces=access.roles(db, user),
+        connectors=catalog.connectors(db, w), mappings=current["mappings"], sourceId=current["sourceId"],
+        targetId=current["targetId"], mappingVersion=current["version"], mappingHistory=history,
+        adapters=[], executions=[], audit=audit, drift=[], repair=None, benchmark=None, **extras)
+
+
+def action(db, user, w, data):
+    raise Fault("Unknown operation.")
+
+
+def request(db, path, token, workspace, data):
+    if path == "/api/logout":
+        access.leave(db, token)
+        return {}, ""
+    user = access.identify(db, token)
+    cookie = None
+    if path == "/api/login":
+        if user:
+            access.leave(db, token)
+        user, cookie = access.enter(db, data)
+    elif not user:
+        if path != "/api/state":
+            raise Fault("Please reopen the workspace.", 401)
+        user, cookie = access.enter(db)
+    if not access.roles(db, user):
+        catalog.workspace(db, user, "Retail Enterprise", "retail")
+        catalog.workspace(db, user, "Financial Services", "finance")
+    op = None
+    if path == "/api/action":
+        op = data.get("action")
+        if not isinstance(op, str):
+            raise Fault("Missing action name.")
+    member = access.authorize(db, user, workspace, op)
+    extra = {}
+    if op == "workspace":
+        new = catalog.workspace(db, user, label(data.get("name")), data.get("industry"))
+        member = access.authorize(db, user, new)
+    elif op:
+        extra = action(db, user, member["id"], data)
+    return state(db, user, member, extra), cookie
