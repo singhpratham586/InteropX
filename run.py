@@ -65,22 +65,25 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         if not re.fullmatch(r"(127\.0\.0\.1|localhost|\[::1\])(:[0-9]{1,5})?", host):
             raise Fault("Loopback hosts only.", 403)
-        if self.headers.get("Origin", "http://" + host) != "http://" + host:
-            raise Fault("Cross-origin request denied.", 403)
-        if self.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
-            raise Fault("Cross-site request denied.", 403)
         parsed = urlsplit(self.path)
         path = unquote(parsed.path)
+        if (parsed.netloc or parsed.scheme or not re.fullmatch(r"/[A-Za-z0-9_./-]*", path)
+                or any(part.startswith(".") for part in path.split("/"))):
+            raise Fault("Page missing.", 404)
         post = self.command == "POST"
         if not post and not path.startswith("/api/"):
             page = "app.html" if path == "/app" or path.startswith("/app/") else path.lstrip("/") or "index.html"
             file = (WEB / page).resolve()
-            if not file.is_relative_to(WEB) or not file.is_file() or ":" in page:
+            if not file.is_relative_to(WEB) or not file.is_file():
                 raise Fault("Page missing.", 404)
             mime = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}.get(
                 file.suffix, mimetypes.guess_type(file.name)[0] or "application/octet-stream")
             self.send(200, file.read_bytes(), mime + ("; charset=utf-8" if mime.startswith("text/") else ""))
             return
+        if self.headers.get("Origin", "http://" + host) != "http://" + host:
+            raise Fault("Cross-origin request denied.", 403)
+        if self.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
+            raise Fault("Cross-site request denied.", 403)
         if not post and path == "/api/health":
             return self.send(200, {"status": "ok"})
         if path not in (("/api/action", "/api/login", "/api/logout") if post else ("/api/state",)):
@@ -90,7 +93,9 @@ class Handler(BaseHTTPRequestHandler):
         if post:
             if self.headers.get_content_type() != "application/json":
                 raise Fault("Use application/json.", 415)
-            size = int(self.headers.get("Content-Length", "-1"))
+            if "Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) != 1:
+                raise Fault("Use one Content-Length header.")
+            size = int(self.headers["Content-Length"])
             if not 0 <= size <= MAX_BYTES * 2:
                 raise Fault("Request exceeds configured limit.", 413)
             data = decode(self.rfile.read(size))
@@ -99,6 +104,15 @@ class Handler(BaseHTTPRequestHandler):
         cookies = SimpleCookie(self.headers.get("Cookie", ""))
         token = cookies["ix"].value if "ix" in cookies else ""
         w = parse_qs(parsed.query).get("workspace", [None])[0]
+        # Existing sessions poll via a read transaction while an operator is writing.
+        if token and path == "/api/state":
+            with transaction(self.server.path, write=False) as db:
+                user = service.access.identify(db, token)
+                if user:
+                    member = service.access.authorize(db, user, w)
+                    result = service.state(db, user, member, {})
+            if user:
+                return self.send(200, result)
         with transaction(self.server.path) as db:
             result, cookie = service.request(db, path, token, w, data)
         self.send(200, result, cookie=cookie)

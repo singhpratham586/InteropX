@@ -18,6 +18,10 @@ class HTTPTest(unittest.TestCase):
                 threading.Thread(target=app.serve_forever, daemon=True).start()
                 try:
                     conn = http.client.HTTPConnection("127.0.0.1", app.server_port)
+                    conn.request("GET", "/app/dashboard", headers={"Sec-Fetch-Site": "cross-site"})
+                    self.assertEqual(conn.getresponse().status, 200)
+                    conn.request("GET", "/api/state", headers={"Sec-Fetch-Site": "cross-site"})
+                    self.assertEqual(conn.getresponse().status, 403)
                     conn.request("GET", "/api/state")
                     response = conn.getresponse()
                     cookie = response.getheader("Set-Cookie").split(";")[0]
@@ -36,8 +40,9 @@ class HTTPTest(unittest.TestCase):
                     self.assertNotIn(sentinel, response.read().decode())
                     conn.request("GET", "/api/state", headers={"Cookie":cookie})
                     self.assertNotIn(sentinel, conn.getresponse().read().decode())
-                    conn.request("GET", "/../run.py")
-                    self.assertEqual(conn.getresponse().status, 404)
+                    for path in ("/../run.py", "/.env", "/%5Cunknown", "/%2E%2E%2Frun.py"):
+                        conn.request("GET", path)
+                        self.assertEqual(conn.getresponse().status, 404)
                     conn.close()
                 finally:
                     app.shutdown()
