@@ -65,6 +65,10 @@ def connectors(db, w):
                            for r in db.execute("""SELECT version,fields,created FROM snapshots
                                 WHERE workspace=? AND connector=? ORDER BY version DESC LIMIT 20""", (w, row["id"]))]
         item.update(item["history"][0])
+        if item["writable"]:
+            item["delivered"] = [json.loads(r[0]) for r in db.execute(
+                "SELECT record FROM delivered WHERE workspace=? AND target=? ORDER BY rowid DESC LIMIT 100",
+                (w, row["id"]))]
         items.append(item)
     return items
 

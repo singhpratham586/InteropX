@@ -1,7 +1,7 @@
 """Tenant-scoped JSON actions, all writes inside the request transaction."""
 import json
 
-from . import access, catalog, changes, engine, versions, runtime
+from . import access, catalog, changes, connectors, engine, versions, runtime
 from .store import Fault, dump
 
 
@@ -37,6 +37,10 @@ def latest_benchmark(db, w):
 
 def action(db, user, w, data):
     op = data["action"]
+    if op == "connector":
+        return connectors.register(db, user, w, label(data["name"]), data)
+    if op in {"testConnector", "toggleConnector", "discover", "webhook"}:
+        return connectors.manage(db, user, w, data)
     if op in {"recommend", "preview", "saveMapping", "generate"}:
         return versions.map_action(db, user, w, data)
     if op in versions.TRANSITIONS or op == "test":
