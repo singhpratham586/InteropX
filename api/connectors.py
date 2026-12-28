@@ -1,11 +1,15 @@
 """Connector lifecycle. User-configured systems are read-only."""
-from . import catalog, changes, engine, imports, openapi
+from . import catalog, changes, engine, imports, openapi, external
 from .store import Fault, now
 
 
 def read(kind, text):
     if not isinstance(text, str):
         raise Fault("Supply text or base64 for the selected connector.")
+    if kind == "rest":
+        return external.rest(text)
+    if kind == "postgres":
+        return external.postgres(text)
     if kind == "openapi":
         try:
             return openapi.load(text)
@@ -21,6 +25,8 @@ def read(kind, text):
 def register(db, user, w, name, data):
     kind = data["kind"]
     text = data.get("data", "")
+    if user != "admin" and kind in {"rest", "postgres"}:
+        raise Fault("External reads require local administrator sign-in and server configuration.", 403)
     rows, fields = read(kind, text)
     is_demo = kind in {"crm", "erp"}
     reference = text if kind in {"rest", "postgres"} else None
@@ -53,6 +59,11 @@ def manage(db, user, w, data):
             return dict(message="Duplicate webhook delivery ignored.")
         rows = imports.records((rows + [data["record"]])[-imports.MAX_ROWS:])
         fields = engine.infer(rows)
+    elif not item["simulated"] and item["kind"] in {"rest", "postgres"}:
+        if user != "admin":
+            raise Fault("External reads require administrator sign-in.", 403)
+        ref = db.execute("SELECT source_ref FROM connectors WHERE workspace=? AND id=?", (w, cid)).fetchone()[0]
+        rows, fields = read(item["kind"], ref)
     else:
         engine.infer(rows)
     if op == "testConnector":
