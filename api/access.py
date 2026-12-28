@@ -1,6 +1,7 @@
 """Opaque local sessions and authorization by action and tenant."""
 import hashlib
 import os
+import re
 import secrets
 import time
 
@@ -24,16 +25,32 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def named_user(name):
+    if not isinstance(name, str) or name == "admin" or not re.fullmatch("[a-z][a-z0-9_]{0,30}", name):
+        raise Fault("Choose a lowercase member name of up to 31 letters, numbers and underscores.")
+    return "member:" + name
+
+
 def enter(db, login=None):
     password = os.environ.get("INTEROPX_PASSWORD")
     if password:
-        valid = (login and login.get('username') == 'admin' and
-                 isinstance(login.get('password'), str) and
-                 secrets.compare_digest(login['password'].encode(), password.encode()))
-        if not valid:
-            raise Fault("Sign in with your local administrator account.", 401)
+        failure = Fault("Sign in with valid local account credentials.", 401)
+        if not login or not isinstance(login.get("password"), str):
+            raise failure
+        name = login.get("username")
         user = "admin"
-        db.execute("INSERT OR IGNORE INTO users VALUES (?, 'Administrator',?)", (user, now()))
+        if name != "admin":
+            try:
+                user = named_user(name)
+            except Fault:
+                raise failure from None
+            password = os.environ.get("INTEROPX_PASSWORD_" + name.upper())
+        if not password or not secrets.compare_digest(login["password"].encode(), password.encode()):
+            raise failure
+        if user == "admin":
+            db.execute("INSERT OR IGNORE INTO users VALUES (?, 'Administrator',?)", (user, now()))
+        elif not roles(db, user):
+            raise failure
     else:
         user = uid()
         db.execute("INSERT INTO users VALUES (?, 'Demo engineer',?)", (user, now()))
@@ -46,8 +63,14 @@ def enter(db, login=None):
 def identify(db, token):
     row = db.execute("SELECT user_id FROM sessions WHERE digest=? AND expires>?",
                      (digest(token), time.time())).fetchone()
-    if row and bool(os.environ.get("INTEROPX_PASSWORD")) == (row[0] == "admin"):
-        return row[0]
+    if row:
+        user = row[0]
+        named = user.startswith("member:")
+        if bool(os.environ.get("INTEROPX_PASSWORD")) != (user == "admin" or named):
+            return None
+        if named and not os.environ.get("INTEROPX_PASSWORD_" + user[7:].upper()):
+            return None
+        return user
     return None
 
 

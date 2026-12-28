@@ -21,7 +21,7 @@ def state(db, user, member, extras):
         FROM audit WHERE workspace=? ORDER BY id DESC LIMIT 250""", [w])]
     return dict(
         user=dict(name=db.execute("SELECT name FROM users WHERE id=?", (user,)).fetchone()[0],
-                  role=member["role"], demo=user != "admin"),
+                  role=member["role"], demo=user != "admin" and not user.startswith("member:")),
         workspace=member, workspaces=access.roles(db, user),
         connectors=catalog.connectors(db, w), mappings=current["mappings"], sourceId=current["sourceId"],
         targetId=current["targetId"], mappingVersion=current["version"], mappingHistory=history,
@@ -70,6 +70,8 @@ def request(db, path, token, workspace, data):
             raise Fault("Please reopen the workspace.", 401)
         user, cookie = access.enter(db)
     if not access.roles(db, user):
+        if user.startswith("member:"):
+            raise Fault("No assigned workspaces.", 403)
         catalog.workspace(db, user, "Retail Enterprise", "retail")
         catalog.workspace(db, user, "Financial Services", "finance")
     op = None
