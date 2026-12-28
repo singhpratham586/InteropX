@@ -105,3 +105,11 @@ unknown keys, repeated targets, missing or invalid output and refused requests.
 Only local code chooses transformations. The default seed, repair and evaluation
 paths do not contact a provider. Provider tests mock transport. No paid call
 was used to validate this adapter.
+
+## Contract boundaries
+
+`transform(row, rules, target_fields, source_fields)` validates source constraints
+before coercion and target constraints afterwards. Omitting the source argument
+allows a free-form preview. A missing, null or empty parent object makes its
+nested sample fields optional. Discovery rejects scalar/object collisions.
+Boolean true and numeric one are distinct in enum checks and conditions.

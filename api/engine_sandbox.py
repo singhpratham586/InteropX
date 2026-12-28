@@ -3,7 +3,7 @@ from copy import deepcopy
 import json
 from time import perf_counter_ns
 
-from .engine_transform import check_value, read, transform
+from .engine_transform import read, transform
 from .engine_validation import validate
 
 SCENARIOS = ("normal", "timeout", "partial", "malformed", "duplicate", "missing", "invalid")
@@ -81,13 +81,8 @@ def sandbox(records, mappings, source_fields, target_fields, scenario="normal"):
                 raise ValueError("Simulated connection loss")
             if not isinstance(row, dict):
                 raise ValueError("Malformed input object")
-            for f in source_fields:
-                try:
-                    check_value(read(row, f["name"]), f)
-                except ValueError as err:
-                    raise ValueError(f"Input {f['name']}: {err}") from None
             expected = _expected(row, source_fields, target_fields)
-            actual = transform(row, mappings, target_fields)
+            actual = transform(row, mappings, target_fields, source_fields)
             _assert_output(actual, target_fields, expected, seen)
         except ValueError as exc:
             error = str(exc)

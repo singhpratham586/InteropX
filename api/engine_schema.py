@@ -88,8 +88,8 @@ def infer(records):
                 collect(value, name + ".")
             else:
                 columns[name].append(value)
-                if len(columns) > 500:
-                    raise ValueError("A schema can contain up to 500 fields")
+            if len(columns) > 500:
+                raise ValueError("A schema can contain up to 500 fields")
 
     for row in records:
         if not isinstance(row, dict):
@@ -98,8 +98,17 @@ def infer(records):
     if not columns:
         raise ValueError("No fields to discover")
     result = []
+    containers = set()
+    for path in columns:
+        parts = path.split(".")
+        containers.update(".".join(parts[:i]) for i in range(1, len(parts)))
     for name, values in columns.items():
         present = [v for v in values if v is not None]
+        if name in containers:
+            # A null or empty parent only makes its descendants optional.
+            if any(v != {} for v in present):
+                raise ValueError("A path cannot be both a scalar and an object")
+            continue
         dtype = _unify(kind(v) for v in present)
         sample = next(iter(present), None)
         if _SENSITIVE.search(name):

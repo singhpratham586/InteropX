@@ -26,3 +26,10 @@ class DiscoveryTests(unittest.TestCase):
         fields = infer([{"utc": "2026-01-01T00:00:00Z", "credit": "210.32"}])
         self.assertEqual(fields[0]["type"], "datetime")
         self.assertEqual(fields[1]["format"], "decimal")
+
+    def test_nullable_object_keeps_optional_leaf_without_path_collision(self):
+        fields = infer([{"address": {"city": "Paris"}}, {"address": None}, {"address": {}}])
+        self.assertEqual([f["name"] for f in fields], ["address.city"])
+        self.assertFalse(fields[0]["required"])
+        with self.assertRaises(ValueError):
+            infer([{"address": {"city": "Paris"}}, {"address": "London"}])

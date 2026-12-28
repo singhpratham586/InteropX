@@ -144,7 +144,9 @@ def _apply(value, op, params, row):
     if op == "default":
         return params["value"] if value is None else value
     if op == "condition":
-        return params["then"] if value == params["equals"] else params["else"]
+        expected = params["equals"]
+        equal = kind(value) == kind(expected) and value == expected
+        return params["then"] if equal else params["else"]
     if value is None or op == "copy":
         return value
     if op == "array":
@@ -203,14 +205,17 @@ def check_value(value, field):
             raise ValueError(f"Expected {expected}")
     elif k != expected and not (k == "integer" and expected == "number"):
         raise ValueError(f"Expected {expected}")
-    if "enum" in field and value not in field["enum"]:
+    if "enum" in field and not any(
+        kind(item) == k and item == value for item in field["enum"]
+    ):
         raise ValueError("Value outside target enum")
     if isinstance(value, str):
         if field.get("required") and not value.strip():
             raise ValueError("Required text is blank")
         if not field.get("minLength", 0) <= len(value) <= field.get("maxLength", 1000000):
             raise ValueError("String length outside contract")
-        if field.get("format") in {"email", "date", "date-time"} and _format(value) != field["format"]:
+        fmt = field.get("format")
+        if fmt in {"email", "date", "date-time"} and _format(value) != fmt:
             raise ValueError("Invalid string format")
         if field.get("format") == "decimal":
             _numeric(value)
@@ -222,10 +227,25 @@ def check_value(value, field):
             check_value(item, field["items"])
 
 
-def transform(record, mappings, target_fields):
-    """Interpret an approved mapping against one row, without writes."""
+def check_record(record, fields):
+    """Enforce a snapshot both during replay and on live delivery."""
     if not isinstance(record, dict):
         raise ValueError("Expected a JSON object")
+    for field in fields:
+        name = field["name"]
+        try:
+            check_value(read(record, name), field)
+        except ValueError as err:
+            raise ValueError(f"{name}: {err}") from None
+        except (TypeError, InvalidOperation):
+            raise ValueError(f"{name}: Invalid constraint") from None
+
+
+def transform(record, mappings, target_fields, source_fields=None):
+    """Interpret an approved mapping against one row, without writes."""
+    check_record(record, source_fields or [])
+    if not isinstance(mappings, list) or not 1 <= len(mappings) <= 500:
+        raise ValueError("Define between 1 and 500 mappings")
     outputs = {f["name"]: f for f in target_fields}
     result = {}
     for rule in mappings:
@@ -241,11 +261,5 @@ def transform(record, mappings, target_fields):
             raise ValueError(f"{target}: {err}") from None
         except (OverflowError, TypeError, InvalidOperation):
             raise ValueError(f"{target}: Invalid input") from None
-    for name, field in outputs.items():
-        try:
-            check_value(read(result, name), field)
-        except ValueError as err:
-            raise ValueError(f"{name}: {err}") from None
-        except (TypeError, InvalidOperation):
-            raise ValueError(f"{name}: Invalid constraint") from None
+    check_record(result, target_fields)
     return result

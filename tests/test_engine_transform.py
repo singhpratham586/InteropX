@@ -53,3 +53,18 @@ class TransformationTests(unittest.TestCase):
             single("not assigned", "copy", enum=["assigned"])
         with self.assertRaises(ValueError):
             single("3", "integer", "integer", maximum=2)
+
+    def test_boolean_is_not_an_integer_condition_or_enum(self):
+        params = {"equals": 1, "then": "yes", "else": "no"}
+        self.assertEqual(single(True, "condition", params=params), "no")
+        with self.assertRaises(ValueError):
+            single(True, "copy", "boolean", enum=[1])
+
+    def test_delivery_checks_source_before_conversion(self):
+        source = [dict(name="n", type="integer", required=True, minimum=1)]
+        target = [dict(name="id", type="string", required=True)]
+        rules = [dict(source="n", target="id", op="string")]
+        self.assertEqual(transform({"n": 12}, rules, target, source), {"id": "12"})
+        for row in ({"n": "12"}, {"n": -1}, {}):
+            with self.assertRaises(ValueError):
+                transform(row, rules, target, source)
