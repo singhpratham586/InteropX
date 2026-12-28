@@ -3,7 +3,7 @@
   display: none; border-radius: 50%; will-change: transform
 }
 .ix-tracking, .ix-tracking body, .ix-tracking body * { cursor: none !important }
-.ix-tracking :is(dialog,dialog *,textarea,input,select,code,pre) { cursor: auto !important }
+.ix-tracking body :is(dialog,dialog *,textarea,input,select,pre) { cursor: auto !important }
 .ix-tracking :is(.ix-orbit,.ix-point), .ix-ripple { display: block }
 .ix-point { margin: -2.5px; width: 5px; height: 5px; background: #fff; box-shadow: 0 0 2px 1px #9b170d,0 0 9px 1px #ff422d }
 .ix-orbit { margin: -15px; width: 30px; height: 30px }

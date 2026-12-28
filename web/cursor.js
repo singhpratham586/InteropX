@@ -58,7 +58,8 @@ reduced.addEventListener('change', sync)
 sync()
 function track(e) {
   if (!enabled || e.pointerType === 'touch' || !(e.target instanceof Element) ||
-      e.target.closest('input,textarea,select,[contenteditable],dialog,iframe,pre,code,:disabled')) return hide()
+      e.target.closest('input,textarea,select,[contenteditable],dialog,iframe,pre,:disabled') ||
+      (e.target.closest('code') && !e.target.closest('[data-node]'))) return hide()
   px = e.clientX
   py = e.clientY
   if (!visible) {

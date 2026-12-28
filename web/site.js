@@ -10,7 +10,11 @@ const menu = open => {
   header.classList.toggle('open', open)
   trigger.setAttribute('aria-expanded', String(open))
 }
-trigger.addEventListener('click', () => menu(!header.classList.contains('open')))
+trigger.addEventListener('click', event => {
+  const open = !header.classList.contains('open')
+  menu(open)
+  if (open && event.detail === 0) navLinks[0].focus()
+})
 document.addEventListener('click', e => { if (!trigger.contains(e.target)) menu(false) })
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && header.classList.contains('open')) {
