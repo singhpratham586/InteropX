@@ -166,5 +166,21 @@ def suggest(source, target, method="validated"):
     return result
 
 
-def recommend(source_fields, target_fields):
+def recommend(source_fields, target_fields, *, configured=False):
+    if configured:
+        from .engine_provider import configured_provider
+        provider = configured_provider()
+        if provider:
+            pairs = provider.match(source_fields, target_fields)
+            inputs = {f["name"]: f for f in source_fields}
+            outputs = {f["name"]: f for f in target_fields}
+            rules = []
+            for pair in pairs:
+                a, b = source_fields[pair["source"]], target_fields[pair["target"]]
+                op, params = _operation(a, b)
+                rule = dict(source=a["name"], target=b["name"], op=op, params=params,
+                            confidence=pair["confidence"], reason="External model proposal")
+                check_rule(rule, inputs, outputs)
+                rules.append(rule)
+            return rules
     return suggest(source_fields, target_fields)

@@ -88,3 +88,20 @@ types and normalized terms or example values identify a unique pair. Ambiguous
 moves remain separate removals and additions. Examples alone never trigger
 drift. Endpoint, response and relationship comparisons require that metadata
 to be present on the field snapshots. Detection does not modify active rules.
+
+## Opt-in external recommendations
+
+The default `INTEROPX_MAPPING_PROVIDER=local` runs the deterministic matcher.
+For explicitly requested recommendations only, an administrator can set
+`INTEROPX_MAPPING_PROVIDER=openai`, `INTEROPX_MAPPING_MODEL` (a Chat Completions
+model with structured output support) and server-side `OPENAI_API_KEY`.
+Keep this disabled for public demos. Enabling it can incur costs and transfers
+field names, types, required and primary flags outside your environment.
+Review names for sensitive data first. Samples and descriptions stay local.
+The endpoint is fixed to api.openai.com with a 12-second socket timeout.
+The adapter requests a [strict JSON schema](https://developers.openai.com/api/docs/guides/structured-outputs)
+and separately checks the returned indices and confidence values. It rejects
+unknown keys, repeated targets, missing or invalid output and refused requests.
+Only local code chooses transformations. The default seed, repair and evaluation
+paths do not contact a provider. Provider tests mock transport. No paid call
+was used to validate this adapter.
