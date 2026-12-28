@@ -65,3 +65,15 @@ probability. Near ties remain unmapped for human review. The engine proposes
 operators from units and type metadata, with explicit business conventions
 for the seeded retail and payment contracts. Confirm local units, date formats
 and source semantics before using the rules. No recommendation grants approval.
+
+## Sandbox
+
+`sandbox(records, mappings, source_fields, target_fields, scenario="normal")`
+deep-copies the batch. No connector is opened. Each source value must satisfy
+its contract. The seeded primary-key examples have one independently authored
+reference pair per environment. Matching inputs must reproduce those expected
+outputs. Other rows are checked against the output contract and a run-local
+uniqueness assertion on primary keys, or on the full record without a key.
+Coverage measures mapped targets divided by all targets. Failure scenarios
+`timeout`, `partial`, `malformed`, `duplicate`, `missing` and `invalid` intentionally
+inject faults. Timings use a monotonic clock and are not deterministic.
