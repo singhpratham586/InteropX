@@ -5,7 +5,8 @@ import { mapping } from './app-studio.js'
 import { transformations, adapters } from './app-build.js'
 import { sandbox, deployments } from './app-release.js'
 import { dashboard, monitoring, audit } from './app-ops.js'
-const views = { dashboard, monitoring, audit, sandbox, deployments, transformations, adapters, mapping,}
+import { drift, repairs, evaluations } from './app-drift.js'
+const views = { drift, repairs, evaluations, dashboard, monitoring, audit, sandbox, deployments, transformations, adapters, mapping,}
 const modal = $('#modal')
 let workspace = localStorage.getItem('ix.workspace') || ''
 let state, pending = false, sequence = 0, timer

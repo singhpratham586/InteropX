@@ -36,7 +36,7 @@ function action(ctx,name,el) {
       <p>Manual trigger, two retries and target key deduplication. Activation requires a passed test suite and human approval.</p></div>`,'Generate adapter',()=>{
         delete ctx.local.sandboxId
         ctx.local.scenario = 'normal'
-        return ctx.act('generate',{},'sandbox')
+        return ctx.act('generate',{mappingVersion:ctx.s.mappingVersion,reviewed:true},'sandbox')
       })
   }
   if (name==='inspect') return inspect(ctx,el.dataset.id)

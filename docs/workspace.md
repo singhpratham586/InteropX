@@ -27,3 +27,9 @@ Select an adapter in Test sandbox, run Standard validation and inspect the asser
 The command centre displays the selected mapping and stored activity. Reliability divides transferred records by transferred and failed records, excluding blocked duplicates. Metrics use the run history returned for this workspace. The most recent 30 runs appear in the volume chart. Click a bar to inspect its execution. Monitoring and Audit log provide filtering, search and paged event details.
 
 Operational views poll every five seconds while the tab is visible and the user is outside a dialog or filter. A newer action supersedes any outstanding refresh.
+
+## Changes and evaluation
+
+Use Schema drift to simulate a field rename on a simulated source. Review affected versions, select Propose repair and inspect its regression cases. Accepting a passing proposal creates a mapping revision. The prior adapter stays in place until its replacement passes through the deployment workflow.
+
+Evaluation lab runs the local synthetic dataset and stores measured results for this workspace. It reports coverage, failures and timing independently of live adapter traffic.
