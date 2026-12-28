@@ -9,3 +9,7 @@ The shared UI library uses a small set of hand-drawn SVG icons. Icons are decora
 Open the workspace selector in the sidebar to create a retail or financial-services workspace. The setup guide links directly to the integration steps. Use Ctrl+K or Command+K to search pages, connectors, mapped fields and execution IDs. Select a result with Enter, or use the arrow keys to move through results. Escape dismisses a dialog.
 
 A demo account stays tied to its session cookie. Ending the session loses access to that demo. A password-protected local installation presents a sign-in screen instead. The server enforces authorization on every action.
+
+## Mapping studio
+
+Drag an input field onto a target, or select the input then the output using keyboard or pointer. Select the operation between them to inspect its reason and confidence, edit its parameters or remove it. Changes remain in the tab until you save. Saving runs server validation and stores a new revision. History compares the current mapping against earlier revisions. Changing systems or requesting new suggestions replaces an unsaved draft.
