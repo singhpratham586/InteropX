@@ -1,4 +1,6 @@
 import sqlite3
+import os
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,12 +8,18 @@ from pathlib import Path
 from api.store import migrate, now, transaction
 
 
+def setup_store(test):
+    environment = patch.dict(os.environ, INTEROPX_PASSWORD="", INTEROPX_MAPPING_PROVIDER="local")
+    environment.start()
+    test.addCleanup(environment.stop)
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    test.path = Path(tmp.name) / "db.sqlite"
+    migrate(test.path)
+
+
 class StoreTest(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.path = Path(tmp.name) / "db.sqlite"
-        migrate(self.path)
+    setUp = setup_store
 
     def test_migration_and_transaction_rollback(self):
         migrate(self.path)

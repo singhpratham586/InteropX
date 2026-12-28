@@ -3,11 +3,11 @@ import unittest
 from api import openapi
 from api.service import request
 from api.store import Fault, transaction
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 class ConnectorTest(unittest.TestCase):
-    setUp = _Store.setUp
+    setUp = setup_store
 
     def test_openapi_schema(self):
         rows, fields = openapi.load('''{"components":{"schemas":{"Customer":{"required":["id"],

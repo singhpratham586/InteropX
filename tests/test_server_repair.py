@@ -4,11 +4,11 @@ from api import service
 from api.runtime import executions
 from api.store import Fault, transaction
 from test_server_runtime import deploy
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 class RepairTest(unittest.TestCase):
-    setUp = _Store.setUp
+    setUp = setup_store
 
     def test_breaking_rename_and_verified_repair(self):
         with transaction(self.path) as db:

@@ -7,7 +7,7 @@ from api.access import enter
 from api.catalog import workspace
 from api.store import Fault, transaction
 from api.versions import list_adapters, map_action
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 def sample_rules(a, b):
@@ -16,7 +16,7 @@ def sample_rules(a, b):
 
 
 class VersionsTest(unittest.TestCase):
-    setUp = _Store.setUp
+    setUp = setup_store
 
     def test_adapter_immutable(self):
         with transaction(self.path) as db, patch.object(engine, "recommend", sample_rules, create=True):

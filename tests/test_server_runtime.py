@@ -6,7 +6,7 @@ from api.runtime import executions, queue, resume
 from api.service import action
 from api.store import Fault, transaction
 from api.versions import list_adapters
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 def deploy(db, user, w):
@@ -18,7 +18,7 @@ def deploy(db, user, w):
 
 
 class RuntimeTest(unittest.TestCase):
-    setUp = _Store.setUp
+    setUp = setup_store
 
     def test_recovery_idempotence_and_failure(self):
         with transaction(self.path) as db:

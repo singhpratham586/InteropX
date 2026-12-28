@@ -4,11 +4,11 @@ from unittest.mock import patch
 
 from api.access import authorize, enter, identify, leave
 from api.store import Fault, now, transaction
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 class AccessTests(unittest.TestCase):
-    setUp = _Store.setUp
+    setUp = setup_store
 
     @patch.dict(os.environ, INTEROPX_PASSWORD="")
     def test_private_sessions_and_workspace_permissions(self):

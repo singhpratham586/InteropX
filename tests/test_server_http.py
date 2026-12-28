@@ -7,12 +7,12 @@ from unittest.mock import patch
 
 import run
 from api import engine
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 class HTTPTest(unittest.TestCase):
     def test_http_session(self):
-        _Store.setUp(self)
+        setup_store(self)
         with patch.dict(os.environ, INTEROPX_PASSWORD=""), patch.object(engine, "recommend", return_value=[], create=True):
             with run.server(self.path, 0) as app:
                 threading.Thread(target=app.serve_forever, daemon=True).start()

@@ -7,11 +7,11 @@ from api.catalog import workspace
 from api.service import action
 from api.store import Fault, transaction
 from api.versions import list_adapters
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 class ReleaseTests(unittest.TestCase):
-    setUp = _Store.setUp
+    setUp = setup_store
 
     def test_deployment_guards(self):
         with transaction(self.path) as db, patch.object(engine, "sandbox", return_value={"passed":True}, create=True):

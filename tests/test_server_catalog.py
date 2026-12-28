@@ -6,11 +6,11 @@ from api import engine
 from api.access import enter
 from api.catalog import connectors, history, revise, workspace
 from api.store import transaction
-from test_server_store import StoreTest as _Store
+from test_server_store import setup_store
 
 
 class CatalogTests(unittest.TestCase):
-    setUp = _Store.setUp
+    setUp = setup_store
 
     def test_distinct_profiles_and_foreign_key_enforcement(self):
         with transaction(self.path) as db, patch.object(engine, "recommend", return_value=[], create=True):
