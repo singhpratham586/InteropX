@@ -1,0 +1,50 @@
+.chapter { width: min(1230px,100% - 2 * var(--gutter)); margin: auto; padding-block: clamp(72px,8vw,144px) }
+.chapter h2 { margin: 23px 0; font-size: clamp(44px,5.05vw,74px) }
+.chapter h3 { font-size: clamp(26px,2.4vw,36px); letter-spacing: -.049em }
+.eyebrow { color: #ff7162; gap: 14px }
+.eyebrow::before { content: ""; width: 32px; height: 1px; background: var(--red) }
+.intro { font-size: clamp(17px,1.35vw,20px); line-height: 1.55; color: #b0b0b6; letter-spacing: -.012em; max-width: 34em }
+.intro code { font: .85em var(--mono); color: #ffe1df }
+.split { display: grid; grid-template-columns: .8fr 1.22fr; gap: 6%; align-items: center }
+.split .btn { margin-top: 32px }
+.studio { position: relative; display: block; isolation: isolate; perspective: 1000px }
+.studio::before { content:""; position:absolute; inset: -19% -7%; background: #561913 url('/assets/eclipse.png') center 55% / cover; opacity: .56; mask-image: radial-gradient(ellipse,#000 32%,transparent 73%); z-index: -1 }
+.studio img { display: block; width:100%; height:auto; border: 1px solid #ffffff38; border-radius: 12px; box-shadow: var(--depth); transform: rotateY(-5deg) rotateX(3deg); transition: transform .55s var(--ease) }
+.studio:is(:focus-visible,:hover) img { transform: rotateY(0) scale(1.035) }
+.compare { display: flex; align-items: center; flex-wrap: wrap; margin-top: clamp(75px,9vw,132px); gap: 24px; justify-content: space-between }
+.switch { padding: 4px; border: var(--edge); background: #101012; border-radius: 30px; display: inline-flex; gap: 4px }
+.switch button { padding: 10px 20px; font-size: 14px; border-radius: 24px; color: #b1b0b5 }
+.switch button[aria-pressed="true"] { background: #343437; color: white }
+.steps { display:grid; grid-template-columns:repeat(5,1fr); list-style:none; margin: 15px 0 0; padding:0; flex-basis:100% }
+.steps li { padding: 26px 20px 12px 0; border-top: var(--edge); position:relative; animation: lift .5s var(--ease) both }
+.steps li::before { content:""; position:absolute; width:8px; height:8px; background:var(--red); box-shadow: 0 0 13px #ff463750; border-radius:50%; top:-4.5px; left:0 }
+.steps.manual li::before { background: #979599; box-shadow:none }
+.steps strong { font-weight:500; font-size:19px; letter-spacing:-.03em }
+.steps p { margin-top:10px; line-height: 1.5; color: var(--muted) }
+.endcap { overflow:hidden; isolation:isolate; position:relative }
+.endcap::before { content:""; position:absolute; inset:0; background: url('/assets/signal.png') center 47% / cover; mask-image:linear-gradient(transparent,#000 35%,#000 70%, transparent); z-index:-1; opacity:.28 }
+.endcap .eyebrow::before { display:none }
+.reveal.ready { animation: lift .8s var(--ease) both }
+@media (max-width: 920px) {
+  .steps { grid-template-columns: 1fr; gap: 0 }
+  .steps li { padding: 18px 0 18px 26px; border: none; border-left: var(--edge); margin-left: 6px }
+  .steps li::before { left:-4.5px; top:26px }
+  .steps p { margin-top:4px }
+  .split { grid-template-columns: 1fr; gap: 50px }
+  .studio { width: 92%; margin-inline:auto }
+  .studio img { transform:none }
+  .studio::before { inset: -13% -9% }
+  .chapter h2 br { display:none }
+  .chapter h2 br + em::before {content: " "}
+  .intro { max-width: 38em }
+}
+@media (max-width: 620px) {
+  .studio { width: 100% }
+  .studio::before { inset:-16% -4% }
+  .chapter h2 br { display:inline }
+  .chapter h2 br + em::before { content:none }
+  .compare { gap: 14px }
+  .compare h3 { font-size: 27px }
+  .steps { margin-top: 0 }
+  .chapter h2 { font-size: clamp(37px,10.6vw,54px) }
+}

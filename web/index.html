@@ -10,6 +10,7 @@
   <link rel="preload" href="/assets/horizon.png" as="image">
   <link rel="stylesheet" href="/shared.css">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/tour.css">
   <script type="module" src="/site.js"></script>
 </head>
 <body>
@@ -53,10 +54,30 @@
         <button id="motion" type="button" aria-pressed="true"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Motion on</span></button>
       </div>
     </section>
-    <!-- platform -->
+    <section class="chapter" id="platform" aria-labelledby="platform-heading">
+      <div class="split reveal">
+        <div>
+          <div class="eyebrow">The platform</div>
+          <h2 id="platform-heading">Same customer.<br><em>Different fields.</em></h2>
+          <p class="intro">Your CRM stores a number in <code>customer_id</code>. Your database expects text in <code>clientId</code>. InteropX finds the match, shows how to convert it, and tests the result before you approve it.</p>
+          <a class="btn secondary" href="/app/mapping">Open mapping studio</a>
+        </div>
+        <a class="studio" href="/app/mapping" aria-label="Explore the mapping studio">
+          <img src="/assets/studio.png" width="1440" height="900" loading="lazy" alt="Mapping studio with seven connections between a simulated CRM and a customer database">
+        </a>
+      </div>
+      <div class="compare reveal">
+        <h3>From discovery to deployment</h3>
+        <div class="switch" role="group" aria-label="Compare integration methods">
+          <button aria-pressed="false">Manual</button>
+          <button aria-pressed="true">InteropX</button>
+        </div>
+        <ul class="steps" aria-live="polite"></ul>
+      </div>
+    </section>
     <!-- architecture -->
     <!-- demo -->
-    <section class="endcap">
+    <section class="endcap reveal">
       <div class="eyebrow">InteropX</div>
       <h2>Connect your <em>first system.</em></h2>
       <a class="btn primary" href="/app" data-magnetic>Launch platform</a>
