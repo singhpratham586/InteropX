@@ -73,3 +73,73 @@ def map_action(db, user, w, data):
                (uid(), w, v, mapping["version"], dump(spec), now()))
     catalog.event(db, w, user, op, f"Generated from reviewed mapping v{mapping['version']}", v)
     return dict(message=f"Adapter v{v} is ready to test.")
+
+
+def run_suite(db, user, w, adapter, items, data):
+    from .imports import MAX_ROWS
+    aid, spec = adapter["id"], adapter["spec"]
+    a, b = current(spec, items)
+    records = data.get("records", a["records"])
+    scenario = data.get("scenario", "normal")
+    if scenario not in {"normal", "timeout", "partial", "malformed", "duplicate", "missing", "invalid"}:
+        raise Fault("Unknown sandbox scenario.")
+    if not isinstance(records, list) or not 1 <= len(records) <= MAX_ROWS:
+        raise Fault(f"Use a batch containing 1–{MAX_ROWS} records.")
+    suite = "custom" if "records" in data else scenario
+    result = engine.sandbox(records, spec["mappings"], a["fields"], b["fields"], scenario)
+    db.execute("""INSERT INTO tests(workspace,adapter,suite,passed,result,created)
+               VALUES (?,?,?,?,?,?)""", (w, aid, suite, result["passed"], dump(result), now()))
+    if suite == "normal" and adapter["status"] in {"draft", "validated"}:
+        status = "validated" if result["passed"] else "draft"
+        db.execute("UPDATE adapters SET status=? WHERE workspace=? AND id=?", (status, w, aid))
+    verdict = "passed" if result["passed"] else "failed"
+    catalog.event(db, w, user, "test", f"{suite.title()} sandbox suite {verdict}", adapter["version"])
+    return dict(message=f"Sandbox {verdict}." + (" Run the standard suite for validation." if suite != "normal" else ""))
+
+
+TRANSITIONS = {
+    "request": ({"validated"}, "pending"),
+    "approve": ({"pending"}, "approved"),
+    "reject": ({"pending"}, "rejected"),
+    "stage": ({"approved"}, "staged"),
+    "activate": ({"staged", "suspended"}, "active"),
+    "rollback": ({"superseded"}, "active"),
+    "suspend": ({"active"}, "suspended"),
+}
+
+
+def release(db, user, w, data):
+    op, aid = data["action"], data["id"]
+    adapter = catalog.byid(list_adapters(db, w), aid)
+    spec = adapter["spec"]
+    items = catalog.connectors(db, w)
+    if op == "test":
+        return run_suite(db, user, w, adapter, items, data)
+    allowed, status = TRANSITIONS[op]
+    if adapter["status"] not in allowed:
+        raise Fault("Transition unavailable. Check validation and approval status.", 409)
+    if op not in {"suspend", "reject", "rollback"}:
+        connected(*current(spec, items))
+        if spec["mappingVersion"] != catalog.history(db, w)[0]["version"]:
+            raise Fault("Your mapping has changed. Generate and validate a new adapter.", 409)
+    evidence = db.execute("""SELECT id,passed FROM tests WHERE workspace=? AND adapter=?
+                          AND suite='normal' ORDER BY id DESC LIMIT 1""", (w, aid)).fetchone()
+    if op not in {"suspend", "reject"} and (not evidence or not evidence["passed"]):
+        raise Fault("The full sandbox suite must pass first.", 409)
+    if op in {"approve", "request", "reject"}:
+        db.execute("""INSERT INTO approvals(workspace,adapter,test,actor,decision,created)
+                      VALUES (?,?,?,?,?,?)""", (w, aid, evidence["id"], user, op, now()))
+    if op in {"activate", "rollback", "stage"}:
+        approved = db.execute("""SELECT 1 FROM approvals WHERE workspace=? AND adapter=?
+                              AND test=? AND decision='approve'""", (w, aid, evidence["id"])).fetchone()
+        if not approved:
+            raise Fault("This test result has no matching approval.", 409)
+    if status == "active":
+        db.execute("""UPDATE adapters SET status='superseded' WHERE workspace=?
+                      AND status IN ('active','suspended') AND id<>?""", (w, aid))
+    db.execute("UPDATE adapters SET status=? WHERE workspace=? AND id=?", (status, w, aid))
+    db.execute("""INSERT INTO releases(workspace,adapter,action,actor,created)
+                  VALUES (?,?,?,?,?)""", (w, aid, op, user, now()))
+    detail = f"Adapter {status}" if op != "rollback" else "Configuration restored. Prior data writes remain."
+    catalog.event(db, w, user, op, detail, adapter["version"])
+    return dict(message=detail)

@@ -37,6 +37,8 @@ def action(db, user, w, data):
     op = data["action"]
     if op in {"recommend", "preview", "saveMapping", "generate"}:
         return versions.map_action(db, user, w, data)
+    if op in versions.TRANSITIONS or op == "test":
+        return versions.release(db, user, w, data)
     if op == "benchmark":
         result = engine.benchmark()
         db.execute("INSERT INTO benchmarks(workspace,data,created) VALUES (?,?,?)", (w, dump(result), catalog.now()))
