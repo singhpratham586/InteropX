@@ -1,3 +1,4 @@
+@import url('/orbit.css');
 /* Shared tokens and a small reset for both surfaces. */
 :root {
   color-scheme: dark;

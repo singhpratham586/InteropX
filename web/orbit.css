@@ -1,0 +1,24 @@
+.ix-point,.ix-orbit,.ix-ripple {
+  pointer-events: none; position: fixed; top: 0; left: 0; z-index: 2147483600;
+  display: none; border-radius: 50%; will-change: transform
+}
+.ix-tracking, .ix-tracking body, .ix-tracking body * { cursor: none !important }
+.ix-tracking :is(dialog,dialog *,textarea,input,select,code,pre) { cursor: auto !important }
+.ix-tracking :is(.ix-orbit,.ix-point), .ix-ripple { display: block }
+.ix-point { margin: -2.5px; width: 5px; height: 5px; background: #fff; box-shadow: 0 0 2px 1px #9b170d,0 0 9px 1px #ff422d }
+.ix-orbit { margin: -15px; width: 30px; height: 30px }
+.ix-orbit span { display: block; width: 100%; height: 100%; border-radius: inherit; border: 1px solid #ff6b58b8; animation: ix-spin 4.3s linear infinite; transition: border-radius .2s, background .2s, border-color .2s, scale .16s; box-shadow: 0 0 10px #ff41271a }
+.ix-orbit span::before, .ix-orbit span::after { content: ""; position: absolute; background: #ff6551; border-radius: 50%; width: 4px; height: 4px; top: 12px; left: -2.5px; box-shadow: 0 0 5px #ff3b23 }
+.ix-orbit span::after { left: auto; right: -2.5px; background: white; scale: .72 }
+.ix-orbit[data-state="hot"] span { scale: 1.32; border-color: #ffffffc7; background: #ffffff0f }
+.ix-orbit[data-state="node"] span { scale: 1.12; border-radius: 25%; rotate: 45deg; border-color: #ff7766; animation: none }
+.ix-orbit[data-state="link"] span { scale: .72; border-radius: 25%; background: #ff463733 }
+.ix-orbit[data-state="select"] span { scale: .65; border-color: #fff }
+.ix-ripple { width: 42px; height: 42px; margin: -21px; border: 1px solid #ff9986 }
+.workspace .ix-orbit { opacity: .85 }
+.workspace .ix-orbit span { transform: scale(.8) }
+@keyframes ix-spin { to { rotate: 360deg } }
+.still,.still * { scroll-behavior: auto !important }
+.still *, .still *::before, .still *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: .01ms !important }
+.still .wave i { background: #aaa; height: 3px }
+@media (pointer: coarse), (prefers-reduced-motion: reduce) { .ix-orbit,.ix-point { display: none !important } }
