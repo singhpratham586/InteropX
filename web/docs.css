@@ -1,0 +1,27 @@
+html { scroll-padding-top: 96px }
+main { width:min(1100px,100% - 2 * var(--gutter)); margin:auto; display:grid; grid-template-columns:250px minmax(0,1fr); gap:9%; padding-block:132px }
+aside { position:sticky; top:116px; align-self:start }
+aside nav { margin-top:20px; display:grid; gap:4px }
+aside a { font-size:16px; padding:9px 0; color:#c7c7cd }
+aside a:hover { color:white }
+aside img { display:block; margin-top:16px; width:100%; height:min(310px,30vh); object-fit:cover; object-position:50% 39%; mask-image:linear-gradient(transparent,#000 25%,#000 70%,transparent) }
+h1 { font-size:clamp(64px,7vw,94px); margin:0 0 26px }
+h2 { font-size:clamp(34px,4vw,48px); margin-bottom:22px; letter-spacing:-.05em }
+section { padding-bottom:42px; border-bottom:var(--edge); margin-bottom:42px }
+p,li { font-size:18px; line-height:1.6; color:#b9b9bf; margin-top:18px }
+ol { padding-left:19px }
+li { padding-left:8px }
+li::marker { color:var(--hot) }
+article a:not(.btn) { color:#fafafa; text-decoration:underline; text-underline-offset:4px; text-decoration-color:#f04b3c }
+strong { font-weight:500; color:white }
+pre,code { color:#ffbeb8; font: .88em var(--mono) }
+pre { padding:22px; border-radius:10px; background:var(--panel); line-height:1.6; overflow:auto; color:#eee }
+.note { padding:6px 0 6px 19px; margin-top:28px; font-size:16px; border-left:2px solid var(--red) }
+@media(max-width:800px){
+  main { display:block; padding-block:94px }
+  aside { position:static; margin-bottom:42px }
+  aside nav { display:flex; flex-wrap:wrap; gap:0 20px; margin-top:10px }
+  aside img { display:none }
+  aside a { font-size:14px }
+  p, li { font-size:16px; overflow-wrap:anywhere }
+}
