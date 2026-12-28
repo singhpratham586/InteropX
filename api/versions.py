@@ -1,7 +1,7 @@
 """Approve only immutable, validated snapshots."""
 import json
 
-from . import catalog, engine
+from . import catalog, engine, imports
 from .store import Fault, dump, now, uid
 
 
@@ -61,9 +61,16 @@ def map_action(db, user, w, data):
         v = catalog.revise(db, w, a, b, rules, True)
         catalog.event(db, w, user, op, f"Reviewed {len(rules)} mappings and transformations", v)
         return dict(message=f"Saved mapping v{v}.")
+    if data.get("mappingVersion", mapping["version"]) != mapping["version"]:
+        raise Fault("Mapping changed during review. Reload and review the latest rules.", 409)
+    if data.get("reviewed", True) is not True:
+        raise Fault("Confirm you reviewed the mapping.")
     if not b["writable"]:
         raise Fault("Choose a simulated write-enabled destination.")
     connected(a, b)
+    if not mapping["reviewed"]:
+        db.execute("UPDATE mappings SET reviewed=1 WHERE workspace=? AND version=?", (w, mapping["version"]))
+        catalog.event(db, w, user, "review", "Accepted the saved mapping for adapter generation", mapping["version"])
     spec = {k: mapping[k] for k in ("sourceId", "targetId", "sourceVersion", "targetVersion", "mappings")}
     spec.update(mappingVersion=mapping["version"], trigger="manual", retries=2, backoffMs=40,
                 validation="required, type, enum, format", idempotency="target + primary key",
@@ -76,15 +83,17 @@ def map_action(db, user, w, data):
 
 
 def run_suite(db, user, w, adapter, items, data):
-    from .imports import MAX_ROWS
+    limit = imports.MAX_ROWS
     aid, spec = adapter["id"], adapter["spec"]
     a, b = current(spec, items)
     records = data.get("records", a["records"])
     scenario = data.get("scenario", "normal")
     if scenario not in {"normal", "timeout", "partial", "malformed", "duplicate", "missing", "invalid"}:
         raise Fault("Unknown sandbox scenario.")
-    if not isinstance(records, list) or not 1 <= len(records) <= MAX_ROWS:
-        raise Fault(f"Use a batch containing 1–{MAX_ROWS} records.")
+    if not isinstance(records, list) or not 1 <= len(records) <= limit:
+        raise Fault(f"Use a batch containing 1–{limit} records.")
+    if "records" in data:
+        imports.check(records)
     suite = "custom" if "records" in data else scenario
     if suite == "normal" and adapter["status"] not in {"draft", "validated"}:
         suite = "replay"

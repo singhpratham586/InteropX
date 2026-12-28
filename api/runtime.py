@@ -33,12 +33,14 @@ def execute(db, job):
     w, user, version = row["workspace"], row["actor"], row["version"]
     spec = json.loads(row["spec"])
     ok = dup = bad = retries = 0
+    attempted = 1
     error = ""
     try:
         access.authorize(db, user, w, "run")
         if row["adapter_status"] != "active":
             raise Fault("This version is no longer active.")
         a, b = versions.current(spec, catalog.connectors(db, w))
+        attempted = len(a["records"])
         if not b["simulated"] or not b["writable"]:
             raise Fault("Permission denied for destination.")
         while "offline" in (a["status"], b["status"]) and retries < spec["retries"]:
@@ -49,7 +51,7 @@ def execute(db, job):
         primary = next(f["name"] for f in b["fields"] if f.get("primary"))
         for n, record in enumerate(a["records"]):
             try:
-                out = engine.transform(record, spec["mappings"], b["fields"])
+                out = engine.transform(record, spec["mappings"], b["fields"], a["fields"])
                 key = out.get(primary)
                 if key is None or str(key).strip() == "":
                     raise ValueError
@@ -64,7 +66,7 @@ def execute(db, job):
                 db.execute("INSERT INTO dead_letters VALUES (?,?,?,?)", (w, job, n, error))
     except Fault as exc:
         error = str(exc)
-        bad = len(a["records"]) if "a" in locals() else 1
+        bad = attempted
         db.execute("INSERT INTO dead_letters VALUES (?,?,?,?)", (w, job, -1, error))
     status = ("partial" if ok else "failed") if bad else ("success" if ok else "duplicate")
     detail = f"{ok} written, {dup} duplicates, {bad} failed. {error}".strip()

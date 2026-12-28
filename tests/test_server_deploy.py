@@ -22,8 +22,14 @@ class ReleaseTests(unittest.TestCase):
                 action(db, user, w, dict(action=op, id=aid, **extra))
 
             aid = None
+            with self.assertRaises(Fault):
+                do("generate", reviewed=False)
+            with self.assertRaises(Fault):
+                do("generate", reviewed=True, mappingVersion=42)
             do("generate")
             aid = list_adapters(db, w)[0]["id"]
+            with self.assertRaises(Fault):
+                do("test", records=[{"password":"sensitive"}])
             do("test", records=[{}])
             for op in ["activate", "request", "stage", "approve", "rollback"]:
                 with self.assertRaises(Fault):
@@ -40,7 +46,11 @@ class ReleaseTests(unittest.TestCase):
                     do(op)
             aid = list_adapters(db, w)[1]["id"]
             do("rollback")
-            self.assertEqual([a["status"] for a in list_adapters(db, w)], ["superseded","active","rejected"])
+            do("suspend")
+            do("saveMapping")
+            with self.assertRaises(Fault):
+                do("activate")
+            self.assertEqual([a["status"] for a in list_adapters(db, w)], ["superseded","suspended","rejected"])
             do("generate")
             aid = list_adapters(db, w)[0]["id"]
             for op in ["test", "request", "approve", "stage", "saveMapping"]:

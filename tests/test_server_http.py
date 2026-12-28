@@ -27,6 +27,15 @@ class HTTPTest(unittest.TestCase):
                     self.assertEqual(conn.getresponse().status, 403)
                     conn.request("GET", "/api/state?workspace=unknown", headers={"Cookie": cookie})
                     self.assertEqual(conn.getresponse().status, 403)
+                    sentinel = "sensitive-record-canary"
+                    bad = json.dumps(dict(action="connector", name="Test", kind="json",
+                                          data=json.dumps(dict(password=sentinel))))
+                    conn.request("POST", "/api/action", bad, {"Cookie":cookie, "Content-Type":"application/json"})
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, 400)
+                    self.assertNotIn(sentinel, response.read().decode())
+                    conn.request("GET", "/api/state", headers={"Cookie":cookie})
+                    self.assertNotIn(sentinel, conn.getresponse().read().decode())
                     conn.request("GET", "/../run.py")
                     self.assertEqual(conn.getresponse().status, 404)
                     conn.close()
