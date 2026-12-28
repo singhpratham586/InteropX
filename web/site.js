@@ -1,6 +1,7 @@
 import './sky.js'
 import './cursor.js'
 import './tour.js'
+import './architecture.js'
 const header = document.querySelector('.site-head')
 const trigger = document.querySelector('.menu-trigger')
 const navLinks = [...document.querySelectorAll('#nav a[href^="#"]')]
