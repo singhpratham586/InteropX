@@ -1,3 +1,4 @@
+import './sky.js'
 import './cursor.js'
 const header = document.querySelector('.site-head')
 const trigger = document.querySelector('.menu-trigger')
