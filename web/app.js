@@ -9,7 +9,8 @@ import { drift, repairs, evaluations } from './app-drift.js'
 import { connectors, discovery } from './app-connect.js'
 const views = { connectors, discovery, drift, repairs, evaluations, dashboard, monitoring, audit, sandbox, deployments, transformations, adapters, mapping,}
 const modal = $('#modal')
-let workspace = localStorage.getItem('ix.workspace') || ''
+let workspace = ''
+try { workspace = localStorage.getItem('ix.workspace') || '' } catch {}
 let state, pending = false, sequence = 0, timer
 const route = () => location.pathname.split('/')[2] || 'dashboard'
 const address = path => path + (workspace ? '?workspace=' + encodeURIComponent(workspace) : '')
@@ -66,7 +67,7 @@ function signIn() {
 }
 function remember() {
   workspace = state.workspace.id
-  localStorage.setItem('ix.workspace', workspace)
+  try { localStorage.setItem('ix.workspace', workspace) } catch {}
 }
 async function load(id = workspace) {
   if (pending) return
@@ -201,7 +202,7 @@ function palette() {
   }
   input.oninput = search
   input.onkeydown = e => {
-    if (e.key === 'Enter') $('#results a')?.click()
+    if (e.key === 'Enter') { e.preventDefault(); $('#results a')?.click() }
     if (e.key === 'ArrowDown') { e.preventDefault(); $('#results a')?.focus() }
   }
   search()
@@ -221,7 +222,7 @@ const actions = {
     ${button('logout','Sign out','signout')}</div>`),
   logout:()=>confirm('End session?',state.user.demo ? '<p>You will lose access to this demo session.</p>' : '<p>You can sign in again on this device.</p>','Sign out',async()=>{
     await request('/api/logout',{})
-    localStorage.removeItem('ix.workspace')
+    try { localStorage.removeItem('ix.workspace') } catch {}
     location.assign('/')
   })
 }

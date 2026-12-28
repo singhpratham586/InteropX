@@ -69,7 +69,7 @@ function action(ctx,name,el) {
   if (['testConnector','discover','toggleConnector'].includes(name)) return ctx.act(name,{id})
 }
 async function submit(ctx,form,data) {
-  if (form.id==='webhook') return ctx.act('webhook',{...data,record:JSON.parse(data.record)})
+  if (form.getAttribute('id')==='webhook') return ctx.act('webhook',{...data,record:JSON.parse(data.record)})
   const {upload,name,kind}=data
   let value=data.data || ''
   if (upload?.name) {

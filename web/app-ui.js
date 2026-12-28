@@ -79,4 +79,4 @@ export const panel = (title, body, controls = '', css = '') =>
 export const empty = (title, detail, actions = '', glyph = 'database') =>
   `<div class="empty">${icon(glyph, 30)}<h3>${esc(title)}</h3><p>${esc(detail)}</p>${actions}</div>`
 export const table = (headings, rows) =>
-  `<div class="table-wrap"><table><thead><tr>${headings.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+  `<div class="table-wrap ${headings.length>=5?'responsive-table':''}"><table><thead><tr>${headings.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c,i) => `<td data-label="${esc(headings[i])}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`

@@ -39,3 +39,7 @@ Evaluation lab runs the local synthetic dataset and stores measured results for 
 Use Add connector for CSV, Excel, JSON, OpenAPI JSON, webhook or simulated sources. External reads require local admin sign-in and server configuration. A selected file takes precedence over pasted text. Choose Manage to view example rows, simulate offline status, inspect delivered records or submit a webhook with a unique event ID.
 
 Schema discovery compares any two systems or snapshots. Select a field to inspect constraints and metadata. Mapping studio › Change systems selects which source and simulated target receive a new mapping proposal.
+
+## Browser regression checks
+
+With Playwright and Chromium installed, start a fresh demo server and run `node tests/workspace.cjs` in a second shell. Override `PORT` for another loopback port and `PW_BROWSER` to choose a local Chromium executable. The test creates disposable simulated workspaces. It checks phone and tablet layouts for every route, credential-free connector setup, duplicate webhook suppression, keyboard search, mapping edits and creation of a second customer workspace.

@@ -226,3 +226,38 @@ a.metric:hover,.system-row:hover{background:#1b1b20}
 @media(max-height:780px){aside nav h3{margin-top:10px!important}aside nav a{min-height:30px;padding-block:5px}.ix-wordmark{margin-block:12px}}
 @media(max-width:1080px){.dashboard-grid{grid-template-columns:100%}.metrics{gap:10px}}
 @media(max-width:720px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:14px}.metric .glyph{display:none}.metric strong{font-size:24px}.signals .right{margin-left:0}.flow{padding:0 9px;grid-template-columns:minmax(78px,1fr) 12% 45px 12% minmax(78px,1fr)}.flow>span{width:45px;height:45px}.flow img{width:27px}.endpoint small{font-size:10px}}
+
+.field>*{pointer-events:none}
+@media(max-width:720px){
+  .diagram{min-width:0;grid-template-columns:minmax(0,1fr) clamp(78px,22vw,138px) minmax(0,1fr);padding:13px 10px}
+  .schema-col header{margin-bottom:10px}
+  .schema-col header small{font-size:9px;letter-spacing:.06em}
+  .schema-col header h2{font-size:14px}
+  .schema-col header .tile,.wires>small{display:none}
+  .wires{margin-top:58px}
+  .wires:before{content:"Rule";position:absolute;top:-39px;left:0;right:0;text-align:center;color:var(--soft);font-size:12px}
+  .workspace .field{justify-content:center;flex-direction:column;padding:3px 5px;gap:1px}
+  .field code{font:12px var(--mono);max-width:100%;white-space:normal;line-height:1.2}
+  .field small{margin:0;font-size:10px;line-height:1.2}
+  .workspace .operation{flex-direction:column;gap:1px;border-radius:8px;padding:3px 4px;max-width:90%;font-size:11px;line-height:1.2}
+  .operation small{font-size:10px}
+  .pagehead .controls{gap:6px}
+  .pagehead .controls .btn{font-size:12px;padding-inline:9px}
+}
+@media(max-width:420px){.pagehead .controls .glyph{display:none}.map-board>header{gap:10px}.map-board>header .controls{gap:4px}}
+@media(max-width:360px){.map-board>header .controls .glyph{display:none}.workspace .field code{font-size:11px}}
+
+.table-wrap .controls,.table-wrap .row{flex-wrap:nowrap}
+@media(max-width:720px){
+  .responsive-table table,.responsive-table tbody{display:block}
+  .responsive-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .responsive-table tr{display:grid;padding:14px var(--pad);gap:8px;border-bottom:var(--edge)}
+  .responsive-table tr:last-child{border-bottom:0}
+  .workspace .responsive-table td{display:flex;align-items:center;justify-content:space-between;gap:15px;border:0;padding:0;white-space:normal;overflow-wrap:anywhere;text-align:right;min-width:0}
+  .responsive-table td[data-label]:not([data-label=""]):before{content:attr(data-label);color:var(--soft);font-size:12px;flex-shrink:0;max-width:40%}
+  .responsive-table td:has(.controls):before{display:none}
+  .responsive-table td .controls{flex-wrap:wrap;justify-content:flex-end;gap:7px;margin-left:auto}
+  .responsive-table td .btn{margin-left:auto}
+  .responsive-table td .row{min-width:0}
+  .responsive-table td b{overflow-wrap:anywhere;min-width:0}
+}
