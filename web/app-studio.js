@@ -1,4 +1,4 @@
-import { $, $$, esc, icon, option, json, head, panel, table, button, link, time, status } from './app-ui.js'
+import { recordJSON, $, $$, esc, icon, option, json, head, panel, table, button, link, time, status } from './app-ui.js'
 
 const ops = {
   copy:'Direct', string:'To string', integer:'To integer', number:'To number', boolean:'To boolean',
@@ -167,7 +167,7 @@ function action(ctx,name,el) {
 function submit(ctx, form, data) {
   if (form.id==='pair') return ctx.act('recommend',data,'mapping')
   if (form.id==='rule-edit') {
-    const params = JSON.parse(data.params || '{}')
+    const params = recordJSON(data.params || '{}')
     if (!params || Array.isArray(params) || typeof params !== 'object') throw new Error('Provide a JSON object for parameters.')
     const rules = draft(ctx)
     const index = rules.findIndex(r=>r.target===data.target)

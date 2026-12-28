@@ -43,3 +43,7 @@ Schema discovery compares any two systems or snapshots. Select a field to inspec
 ## Browser regression checks
 
 With Playwright and Chromium installed, start a fresh demo server and run `node tests/workspace.cjs` in a second shell. Override `PORT` for another loopback port and `PW_BROWSER` to choose a local Chromium executable. The test creates disposable simulated workspaces. It checks phone and tablet layouts for every route, credential-free connector setup, duplicate webhook suppression, keyboard search, mapping edits and creation of a second customer workspace.
+
+## Exact values in editors
+
+JSON editors reject unsafe integers, underflow and high-precision decimals before parsing. Quote long identifiers or currency amounts when entering exact values. The server independently validates imports and transformation results.

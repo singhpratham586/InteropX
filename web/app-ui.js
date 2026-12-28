@@ -80,3 +80,18 @@ export const empty = (title, detail, actions = '', glyph = 'database') =>
   `<div class="empty">${icon(glyph, 30)}<h3>${esc(title)}</h3><p>${esc(detail)}</p>${actions}</div>`
 export const table = (headings, rows) =>
   `<div class="table-wrap ${headings.length>=5?'responsive-table':''}"><table><thead><tr>${headings.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c,i) => `<td data-label="${esc(headings[i])}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+
+// Check the original lexical form before JSON.parse rounds a user-entered number.
+export function recordJSON(text) {
+  const literals = /"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[Ee][-+]?\d+)?/g
+  for (const [token] of text.matchAll(literals)) {
+    if (token.startsWith('"')) continue
+    const number = Number(token)
+    const significant = token.split(/[Ee]/)[0].replace(/\D/g,'').replace(/^0+|0+$/g,'')
+    if (!Number.isFinite(number) || (Number.isInteger(number) && !Number.isSafeInteger(number)) ||
+        (number === 0 && significant) || (/[.Ee]/.test(token) && significant.length > 15)) {
+      throw new Error('Quote large identifiers and high-precision decimal values as JSON strings.')
+    }
+  }
+  return JSON.parse(text)
+}

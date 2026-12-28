@@ -1,4 +1,4 @@
-import { $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
+import { recordJSON, $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
 import { inspect, download } from './app-build.js'
 
 const suites = {normal:'Standard validation', missing:'Missing field', invalid:'Invalid type', malformed:'Malformed event', duplicate:'Duplicate record', timeout:'Source timeout', partial:'Partial failure', custom:'Custom batch'}
@@ -82,7 +82,7 @@ export const sandbox = {
   submit(ctx,form,{id,scenario,records}) {
     const params = {id,scenario}
     if (scenario==='custom') {
-      ctx.local.batch = JSON.parse(records)
+      ctx.local.batch = recordJSON(records)
       params.records = ctx.local.batch
       params.scenario = 'normal'
     }

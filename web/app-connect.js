@@ -1,4 +1,4 @@
-import { $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
+import { recordJSON, $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
 
 const kinds = {json:'JSON document',csv:'CSV file',xlsx:'Excel workbook',openapi:'OpenAPI JSON',webhook:'Webhook',rest:'REST API',postgres:'PostgreSQL',crm:'Simulated CRM',erp:'Simulated ERP'}
 const choose = (s,id)=>s.connectors.find(c=>c.id===id)
@@ -69,7 +69,7 @@ function action(ctx,name,el) {
   if (['testConnector','discover','toggleConnector'].includes(name)) return ctx.act(name,{id})
 }
 async function submit(ctx,form,data) {
-  if (form.getAttribute('id')==='webhook') return ctx.act('webhook',{...data,record:JSON.parse(data.record)})
+  if (form.getAttribute('id')==='webhook') return ctx.act('webhook',{...data,record:recordJSON(data.record)})
   const {upload,name,kind}=data
   let value=data.data || ''
   if (upload?.name) {

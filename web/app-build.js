@@ -1,4 +1,4 @@
-import { $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
+import { recordJSON, $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
 import { pair, draft, changed, ops, mapping, edit } from './app-studio.js'
 
 function banner(ctx) {
@@ -17,7 +17,7 @@ async function preview(ctx) {
   output.textContent = 'Validating…'
   output.classList.remove('bad')
   try {
-    const {preview} = await ctx.act('preview',{mappings:draft(ctx),record:JSON.parse($('#input').value)})
+    const {preview} = await ctx.act('preview',{mappings:draft(ctx),record:recordJSON($('#input').value)})
     output.textContent = JSON.stringify(preview,null,2)
   } catch (e) {
     output.textContent = e.message
