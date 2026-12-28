@@ -2,7 +2,8 @@ import '/cursor.js'
 import { $, $$, esc, icon, groups, tabs, button, onlyIcon, option, empty, link } from './app-ui.js'
 
 import { mapping } from './app-studio.js'
-const views = { mapping,}
+import { transformations, adapters } from './app-build.js'
+const views = { transformations, adapters, mapping,}
 const modal = $('#modal')
 let workspace = localStorage.getItem('ix.workspace') || ''
 let state, pending = false, sequence = 0, timer

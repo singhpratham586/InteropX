@@ -13,3 +13,7 @@ A demo account stays tied to its session cookie. Ending the session loses access
 ## Mapping studio
 
 Drag an input field onto a target, or select the input then the output using keyboard or pointer. Select the operation between them to inspect its reason and confidence, edit its parameters or remove it. Changes remain in the tab until you save. Saving runs server validation and stores a new revision. History compares the current mapping against earlier revisions. Changing systems or requesting new suggestions replaces an unsaved draft.
+
+## Review and generate
+
+Transformations previews an editable JSON input against the draft. Use Run preview after typing. Review the rules on Adapters and choose Review & generate, then confirm. A generated specification is immutable and downloadable from version history.
