@@ -54,3 +54,14 @@ A recommendation or manual edit may only be compiled after resolving unknown
 paths, target collisions, missing required targets, incompatible conversions,
 invalid constant outputs, unknown parameters and incomplete enum maps.
 Runtime checks apply to the actual converted values even after static review.
+
+## Local matcher
+
+`recommend(source_fields, target_fields)` compares normalized names, a business
+glossary, types, descriptions, formats, relation hints and representative
+values. A conflict in entity descriptions or reference metadata can override
+an exact name. A score is a heuristic ranking from 0 to 100, not a calibrated
+probability. Near ties remain unmapped for human review. The engine proposes
+operators from units and type metadata, with explicit business conventions
+for the seeded retail and payment contracts. Confirm local units, date formats
+and source semantics before using the rules. No recommendation grants approval.

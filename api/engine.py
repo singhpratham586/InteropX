@@ -2,5 +2,6 @@
 from .engine_schema import infer
 from .engine_transform import transform
 from .engine_validation import validate
+from .engine_mapping import recommend
 
-__all__ = ["infer", "transform", "validate"]
+__all__ = ["infer", "transform", "validate", "recommend"]
