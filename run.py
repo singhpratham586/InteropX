@@ -124,6 +124,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def server(path, port=8765, host="127.0.0.1"):
     migrate(path)
+    service.runtime.resume(path)
     app = ThreadingHTTPServer((host, port), Handler)
     app.path = path
     return app

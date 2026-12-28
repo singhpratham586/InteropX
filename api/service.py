@@ -1,7 +1,7 @@
 """Tenant-scoped JSON actions, all writes inside the request transaction."""
 import json
 
-from . import access, catalog, engine, versions
+from . import access, catalog, engine, versions, runtime
 from .store import Fault, dump
 
 
@@ -24,7 +24,7 @@ def state(db, user, member, extras):
         workspace=member, workspaces=access.roles(db, user),
         connectors=catalog.connectors(db, w), mappings=current["mappings"], sourceId=current["sourceId"],
         targetId=current["targetId"], mappingVersion=current["version"], mappingHistory=history,
-        adapters=versions.list_adapters(db, w), executions=[], audit=audit, drift=[], repair=None,
+        adapters=versions.list_adapters(db, w), executions=runtime.executions(db, w), audit=audit, drift=[], repair=None,
         benchmark=latest_benchmark(db, w), **extras)
 
 
@@ -74,6 +74,13 @@ def request(db, path, token, workspace, data):
     if op == "workspace":
         new = catalog.workspace(db, user, label(data.get("name")), data.get("industry"))
         member = access.authorize(db, user, new)
+    elif op == "run":
+        w = member["id"]
+        job = runtime.queue(db, user, w, data["id"])
+        db.commit()
+        db.execute("BEGIN IMMEDIATE")
+        runtime.execute(db, job)
+        extra["message"] = db.execute("SELECT detail FROM executions WHERE workspace=? AND id=?", (w, job)).fetchone()[0]
     elif op:
         extra = action(db, user, member["id"], data)
     return state(db, user, member, extra), cookie
