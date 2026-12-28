@@ -4,5 +4,6 @@ from .engine_transform import transform
 from .engine_validation import validate
 from .engine_mapping import recommend
 from .engine_sandbox import sandbox
+from .engine_drift import compare
 
-__all__ = ["infer", "transform", "validate", "recommend", "sandbox"]
+__all__ = ["infer", "transform", "validate", "recommend", "sandbox", "compare"]

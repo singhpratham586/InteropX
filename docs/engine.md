@@ -77,3 +77,14 @@ uniqueness assertion on primary keys, or on the full record without a key.
 Coverage measures mapped targets divided by all targets. Failure scenarios
 `timeout`, `partial`, `malformed`, `duplicate`, `missing` and `invalid` intentionally
 inject faults. Timings use a monotonic clock and are not deterministic.
+
+## Schema comparison
+
+`compare(previous, current)` treats removals, required additions, type changes,
+stricter bounds and enum removals as breaking. Optional additions and looser
+numeric bounds are compatible. Added enum options may break downstream switch
+statements, so they produce warnings. A rename is only proposed when matching
+types and normalized terms or example values identify a unique pair. Ambiguous
+moves remain separate removals and additions. Examples alone never trigger
+drift. Endpoint, response and relationship comparisons require that metadata
+to be present on the field snapshots. Detection does not modify active rules.
