@@ -18,3 +18,31 @@ should provide authoritative primary keys, foreign keys and enums.
 Field examples omit common credential labels and array contents. Keep secrets
 out of source records and redact at ingestion. Examples can contain personal
 data and must only be shown to authorized workspace members.
+
+## Typed transformations
+
+Each rule binds a source path to a target path with an `op` and JSON object
+`params`. Unrecognized keys, operators and target paths fail closed. The
+interpreter accepts data only. Missing and null inputs pass through to the
+required-field check unless handled by a default or condition.
+
+| Operation | Parameters and behavior |
+|---|---|
+| copy, string, integer, boolean, number | Rename, stringify, lossless integral conversion, parse true/false or 1/0, JSON number |
+| trim, upper, lower, normalize | Trim, trim with case change or collapse whitespace |
+| decimal, minorToMajor, majorToMinor | Decimal string, 100-based monetary conversion to fixed two-place string or integer minor units |
+| date, datetime | Convert to UTC ISO date or timestamp. Optional input format such as `%d/%m/%Y` and IANA timezone for naive timestamps, default UTC |
+| enum | `{"map":{"P":"pending"}}` rejects unknown keys |
+| condition, default | `{"equals":1,"then":"open","else":"closed"}` or `{"value":"unknown"}` |
+| array | `{"op":"trim"}` applies a parameter-free operation to each element |
+| split, merge | `{"separator":" ","index":0}` selects a segment. `{"fields":["last"],"separator":" "}` appends source fields |
+
+Use strings at the ingestion boundary for money and identifiers beyond the
+safe integer range of browser JSON. Binary floating point inputs may already
+have lost precision before conversion. Conversions accept fixed point
+notation with up to 38 integral and 20 fractional digits. Date conversion
+rejects ambiguous local timestamps. Zone names outside UTC require an IANA
+timezone database (system data or the optional tzdata package). Target checks
+cover types, required fields, minimum and maximum values, length, array item
+types, enums and selected formats. No arbitrary expressions or regex supplied
+by the connector are executed.
