@@ -1,0 +1,13 @@
+*
+!run.py
+!api/
+!api/**
+!web/
+!web/**
+!benchmarks/
+!benchmarks/**
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.sqlite*
+**/*.db*

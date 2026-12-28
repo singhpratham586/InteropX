@@ -1,0 +1,28 @@
+name: interopx
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - data:/app/var
+    environment:
+      INTEROPX_PASSWORD: ${INTEROPX_PASSWORD:-}
+      INTEROPX_MAPPING_PROVIDER: local
+      INTEROPX_ROWS: ${INTEROPX_ROWS:-200}
+      INTEROPX_BYTES: ${INTEROPX_BYTES:-524288}
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health',timeout=3).read()"]
+      interval: 20s
+      timeout: 4s
+      retries: 3
+volumes:
+  data: {}
