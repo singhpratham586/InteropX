@@ -86,6 +86,8 @@ def run_suite(db, user, w, adapter, items, data):
     if not isinstance(records, list) or not 1 <= len(records) <= MAX_ROWS:
         raise Fault(f"Use a batch containing 1–{MAX_ROWS} records.")
     suite = "custom" if "records" in data else scenario
+    if suite == "normal" and adapter["status"] not in {"draft", "validated"}:
+        suite = "replay"
     result = engine.sandbox(records, spec["mappings"], a["fields"], b["fields"], scenario)
     db.execute("""INSERT INTO tests(workspace,adapter,suite,passed,result,created)
                VALUES (?,?,?,?,?,?)""", (w, aid, suite, result["passed"], dump(result), now()))
@@ -94,7 +96,8 @@ def run_suite(db, user, w, adapter, items, data):
         db.execute("UPDATE adapters SET status=? WHERE workspace=? AND id=?", (status, w, aid))
     verdict = "passed" if result["passed"] else "failed"
     catalog.event(db, w, user, "test", f"{suite.title()} sandbox suite {verdict}", adapter["version"])
-    return dict(message=f"Sandbox {verdict}." + (" Run the standard suite for validation." if suite != "normal" else ""))
+    needs_suite = suite != "normal" and adapter["status"] == "draft"
+    return dict(message=f"Sandbox {verdict}." + (" Run the standard suite for validation." if needs_suite else ""))
 
 
 TRANSITIONS = {

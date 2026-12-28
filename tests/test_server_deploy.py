@@ -36,7 +36,7 @@ class ReleaseTests(unittest.TestCase):
             for _ in range(2):
                 do("generate")
                 aid = list_adapters(db, w)[0]["id"]
-                for op in ["test", "request", "approve", "stage", "activate", "suspend", "activate"]:
+                for op in ["test", "request", "approve", "test", "stage", "activate", "test", "suspend", "activate"]:
                     do(op)
             aid = list_adapters(db, w)[1]["id"]
             do("rollback")
