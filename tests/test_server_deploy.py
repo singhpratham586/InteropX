@@ -22,11 +22,15 @@ class ReleaseTests(unittest.TestCase):
                 action(db, user, w, dict(action=op, id=aid, **extra))
 
             aid = None
-            with self.assertRaises(Fault):
-                do("generate", reviewed=False)
+            for payload in ({}, {"mappingVersion": 1}, {"reviewed": True},
+                            {"mappingVersion": True, "reviewed": True},
+                            {"mappingVersion": 1, "reviewed": False}):
+                with self.assertRaises(Fault):
+                    do("generate", **payload)
+            self.assertEqual(list_adapters(db, w), [])
             with self.assertRaises(Fault):
                 do("generate", reviewed=True, mappingVersion=42)
-            do("generate")
+            do("generate", mappingVersion=1, reviewed=True)
             aid = list_adapters(db, w)[0]["id"]
             with self.assertRaises(Fault):
                 do("test", records=[{"password":"sensitive"}])
@@ -40,7 +44,7 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(Fault):
                 do("approve")
             for _ in range(2):
-                do("generate")
+                do("generate", mappingVersion=1, reviewed=True)
                 aid = list_adapters(db, w)[0]["id"]
                 for op in ["test", "request", "approve", "test", "stage", "activate", "test", "suspend", "activate"]:
                     do(op)
@@ -51,7 +55,7 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(Fault):
                 do("activate")
             self.assertEqual([a["status"] for a in list_adapters(db, w)], ["superseded","suspended","rejected"])
-            do("generate")
+            do("generate", mappingVersion=2, reviewed=True)
             aid = list_adapters(db, w)[0]["id"]
             for op in ["test", "request", "approve", "stage", "saveMapping"]:
                 do(op)

@@ -61,9 +61,10 @@ def map_action(db, user, w, data):
         v = catalog.revise(db, w, a, b, rules, True)
         catalog.event(db, w, user, op, f"Reviewed {len(rules)} mappings and transformations", v)
         return dict(message=f"Saved mapping v{v}.")
-    if data.get("mappingVersion", mapping["version"]) != mapping["version"]:
+    version = data.get("mappingVersion")
+    if type(version) is not int or version != mapping["version"]:
         raise Fault("Mapping changed during review. Reload and review the latest rules.", 409)
-    if data.get("reviewed", True) is not True:
+    if data.get("reviewed") is not True:
         raise Fault("Confirm you reviewed the mapping.")
     if not b["writable"]:
         raise Fault("Choose a simulated write-enabled destination.")

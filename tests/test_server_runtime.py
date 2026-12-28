@@ -1,7 +1,7 @@
 import unittest
 
 from api.access import enter
-from api.catalog import workspace
+from api.catalog import history, workspace
 from api.runtime import executions, queue, resume
 from api.service import action
 from api.store import Fault, transaction
@@ -10,7 +10,7 @@ from test_server_store import setup_store
 
 
 def deploy(db, user, w):
-    action(db, user, w, {"action": "generate"})
+    action(db, user, w, {"action": "generate", "mappingVersion": history(db, w)[0]["version"], "reviewed": True})
     aid = list_adapters(db, w)[0]["id"]
     for op in ("test", "request", "approve", "stage", "activate"):
         action(db, user, w, {"action": op, "id": aid})

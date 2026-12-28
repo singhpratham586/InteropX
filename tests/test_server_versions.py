@@ -24,7 +24,7 @@ class VersionsTest(unittest.TestCase):
             w = workspace(db, user, "Retail", "retail")
             with self.assertRaises(Fault):
                 map_action(db, user, w, {"action":"saveMapping", "mappings":[]})
-            map_action(db, user, w, {"action":"generate", "mappings":[]})
+            map_action(db, user, w, {"action":"generate", "mappings":[], "reviewed":True, "mappingVersion":1})
             draft = list_adapters(db, w)[0]
             self.assertEqual(draft["status"], "draft")
             self.assertEqual(len(draft["spec"]["mappings"]), 7)

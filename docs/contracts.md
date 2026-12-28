@@ -23,7 +23,8 @@ POST actions and extra params
 - workspace {name,industry:'retail'|'finance'} (returns selected new workspace)
 - connector {name,kind:'json'|'csv'|'xlsx'|'openapi'|'rest'|'postgres'|'webhook'|'crm'|'erp',data:string} (text or raw xlsx base64, URL or environment key for external)
 - testConnector {id}, discover {id}, toggleConnector {id} (simulate offline)
-- recommend {sourceId,targetId}, saveMapping {mappings:Rule[]}, preview {record,mappings} (returns preview), generate {} (from saved mappings)
+- recommend {sourceId,targetId}, saveMapping {mappings:Rule[]}, preview {record,mappings} (returns preview), generate {mappingVersion:number,reviewed:true} (from saved mappings)
+- webhook {id,eventId,record} (authenticated event ingestion using the selected webhook connector)
 - test {id,records?:object[],scenario?:'normal'|'timeout'|'partial'|'malformed'|'duplicate'|'missing'|'invalid'}; only normal full suite can grant validation
 - request {id}, approve {id}, reject {id}, stage {id}, activate {id}, suspend {id}, rollback {id} (id=prior approved version), run {id}
 - simulateDrift {} changes current simulated source, proposeRepair {}, applyRepair {} (saves proposed rules as new mapping, user generates adapter then tests etc)
@@ -37,4 +38,4 @@ Pure domain API in api.engine (no I/O except optional AI provider)
 - compare(before_fields,after_fields) -> drift[] (severity breaking, warning, compatible, info)
 - sandbox(records,mappings,source_fields,target_fields,scenario='normal') -> TestResult
 - benchmark() -> Benchmark
-- ops and params to be coordinated by engine agent. Use customer_id integer -> clientId string, customer_name -> fullName, phone_number -> contactNumber, created_at_utc -> registrationDate, price_in_paise -> price_in_rupees. Finance coordinate directly. Extra params via team communication.
+- See [engine.md](engine.md) for operation names, parameters, validation constraints, and provider configuration. See [server-fixtures.md](server-fixtures.md) for the two customer profiles.
