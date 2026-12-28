@@ -148,10 +148,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8765")))
+    parser.add_argument("--open", action="store_true", help="Open the local site in your default browser")
     parser.add_argument("--db", default=os.getenv("INTEROPX_DB", ROOT / "var/interopx.sqlite3"))
     args = parser.parse_args()
     with server(args.db, args.port, args.host) as app:
-        print(f"InteropX ready at http://127.0.0.1:{app.server_port}", flush=True)
+        url = f"http://127.0.0.1:{app.server_port}/"
+        print(f"InteropX ready at {url}", flush=True)
+        print("Keep this window open while using the workspace. Press Ctrl+C to stop.", flush=True)
+        if args.open:
+            import webbrowser
+            threading.Timer(0.25, webbrowser.open, args=(url,)).start()
         try:
             app.serve_forever()
         except KeyboardInterrupt:
