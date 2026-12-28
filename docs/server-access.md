@@ -1,0 +1,5 @@
+# Local authentication
+
+By default every new browser receives its own disposable demo account. Sessions expire after one day. Clearing the cookie, signing out or waiting for expiry makes that demo account inaccessible. Set `INTEROPX_PASSWORD` in the server environment before startup for a persistent local administrator named `admin`. Use a long unique passphrase. Never expose this local service to a public network. Session revocation for a password rotation requires clearing the sessions table.
+
+Membership is workspace-specific. Administrators can perform all defined actions. Integration Engineers can edit and run sandbox tests but cannot approve, release or execute jobs. Approvers decide on validated requests. Operators stage, activate, suspend, roll back, test connectivity and run jobs. Viewers and Auditors have read access only. The application provisions an administrator, with restricted memberships testable by the local database owner. It does not offer public account registration or a user management UI. A production deployment would need individual identities and separation of duties.
