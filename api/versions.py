@@ -46,7 +46,7 @@ def map_action(db, user, w, data):
         connected(a, b)
         if a["id"] == b["id"]:
             raise Fault("Select two different systems.")
-        rules = engine.recommend(a["fields"], b["fields"])
+        rules = engine.recommend(a["fields"], b["fields"], configured=True)
         v = catalog.revise(db, w, a, b, rules)
         catalog.event(db, w, user, op, f"Proposed {len(rules)} mappings", v)
         return dict(message="Review the proposed field connections.")

@@ -1,7 +1,7 @@
 """Tenant-scoped JSON actions, all writes inside the request transaction."""
 import json
 
-from . import access, catalog, engine, versions, runtime
+from . import access, catalog, changes, engine, versions, runtime
 from .store import Fault, dump
 
 
@@ -15,6 +15,7 @@ def state(db, user, member, extras):
     w = member["id"]
     history = catalog.history(db, w)
     current = history[0]
+    drift, proposal, _ = changes.pending(db, w, current)
     audit = [dict(row) for row in db.execute("""
         SELECT timestamp time,actor,action,detail,workspace,version,correlation,id
         FROM audit WHERE workspace=? ORDER BY id DESC LIMIT 250""", [w])]
@@ -24,7 +25,8 @@ def state(db, user, member, extras):
         workspace=member, workspaces=access.roles(db, user),
         connectors=catalog.connectors(db, w), mappings=current["mappings"], sourceId=current["sourceId"],
         targetId=current["targetId"], mappingVersion=current["version"], mappingHistory=history,
-        adapters=versions.list_adapters(db, w), executions=runtime.executions(db, w), audit=audit, drift=[], repair=None,
+        adapters=versions.list_adapters(db, w), executions=runtime.executions(db, w), audit=audit,
+        drift=drift, repair=proposal,
         benchmark=latest_benchmark(db, w), **extras)
 
 
@@ -39,6 +41,8 @@ def action(db, user, w, data):
         return versions.map_action(db, user, w, data)
     if op in versions.TRANSITIONS or op == "test":
         return versions.release(db, user, w, data)
+    if op in {"simulateDrift", "proposeRepair", "applyRepair"}:
+        return changes.repair(db, user, w, data)
     if op == "benchmark":
         result = engine.benchmark()
         db.execute("INSERT INTO benchmarks(workspace,data,created) VALUES (?,?,?)", (w, dump(result), catalog.now()))
