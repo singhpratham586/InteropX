@@ -6,18 +6,52 @@ const selected = ({local,s,query}) => s.adapters.find(a=>a.id===(query.get('id')
 const none = ()=>empty('Generate an adapter first','Review the current mapping to create an immutable draft.',link('adapters','Review adapter','adapters','primary'),'adapters')
 const idAttr = a => `data-id="${esc(a.id)}"`
 const testLink = a => `<a class="btn small" href="/app/sandbox?id=${encodeURIComponent(a.id)}">${icon('sandbox',16)}Open sandbox</a>`
-function actions(a,s) {
+function actions(a,s,deploying = false) {
   const control = (action,label,glyph,css='primary')=>button(action,label,glyph,'small '+css,idAttr(a))
+  const publish = deploying && s.user.account && a.tests?.passed
   if (a.spec.mappingVersion!==s.mappingVersion && !['active','superseded','rejected'].includes(a.status)) return status('Mapping changed','warn')+' '+link('adapters','New adapter','plus','small')
   const choices = {
     draft:testLink(a), validated:control('request','Request approval','audit'),
     pending:control('reject','Reject','close','danger')+control('approve','Approve','check'),
     approved:control('stage','Stage','deployments'), staged:control('activate','Activate','play'),
-    active:control('suspend','Suspend','pause','')+control('run','Run transfer','play'),
+    active:control('suspend','Suspend','pause','')+control('run',s.user.hosted?'Simulate transfer':'Run transfer','play',publish?'':'primary')+
+      (publish ? control('publish','Write to database','database') : ''),
     rejected:link('adapters','New adapter','plus','small'), suspended:control('activate','Resume','play'),
     superseded:control('rollback','Roll back','refresh','')
   }
   return choices[a.status] || ''
+}
+function writeRows(ctx, adapter) {
+  if (!ctx.s.user.account || adapter?.status!=='active' || !adapter.tests?.passed) return
+  const {id,spec} = adapter
+  const source = ctx.s.connectors.find(c=>c.id===spec.sourceId)
+  const target = ctx.s.connectors.find(c=>c.id===spec.targetId)
+  if (!source || !target || source.version!==spec.sourceVersion || target.version!==spec.targetVersion) {
+    return ctx.feedback('The schema changed. Review this mapping and activate a new adapter before writing.',true)
+  }
+  const count = source.records.length
+  ctx.confirm('Write to database?',`<div class="stack">
+    <h3>${icon('database')} Private production table · <code>production_records</code></h3>
+    <p>Account <b>${esc(ctx.s.user.name)}</b> · Workspace <b>${esc(ctx.s.workspace.name)}</b></p>
+    <p>Adapter v${esc(adapter.version)} will transform <b>${count} input ${count===1?'row':'rows'}</b> from ${esc(source.name)} v${esc(spec.sourceVersion)}
+      using the ${esc(target.name)} v${esc(spec.targetVersion)} schema.</p>
+    <p>Insert only. InteropX skips identical rows. A conflicting ID stops the entire batch. The simulated target and external systems stay unchanged.</p>
+    <details><summary>Review target schema</summary><pre>${json(target.fields)}</pre></details></div>`,
+    'Write to database',()=>ctx.act('publish',{id,confirm:true,sourceVersion:spec.sourceVersion,targetVersion:spec.targetVersion},'deployments'))
+}
+function databaseRows(s) {
+  if (!s.user.account) return ''
+  const {records,total} = s.production
+  const rows = records.map(row=>{
+    const target = s.connectors.find(c=>c.id===row.targetId)
+    const adapter = s.adapters.find(a=>a.id===row.adapterId)
+    return `<details><summary>Row ${esc(row.id)} · ${esc(target?.name || row.targetId)} · ${adapter?'Adapter v'+esc(adapter.version):esc(row.adapterId)} · ${esc(time(row.created))}</summary>
+      <pre>${json(row.record)}</pre></details>`
+  }).join('')
+  return panel('Database rows · '+total, `<div class="pad stack"><p>Your private <code>production_records</code> table.
+    ${records.length ? `Showing the latest ${records.length} of ${esc(total)} rows. Expand a row to inspect its JSON.` :
+      'Use Write to database on an active, tested adapter to insert records. Simulated transfers stay separate.'}</p>
+    ${rows?`<div class="database-list">${rows}</div>`:''}</div>`, button('retry','Refresh','refresh','small'),'database-panel')
 }
 const decisions = {
   approve:['Approve adapter','Approval applies only to this immutable specification and its passed validation suite. Review the rules below before continuing.'],
@@ -30,6 +64,7 @@ export async function release(ctx,name,el) {
   const id = el.dataset.id
   const a = ctx.s.adapters.find(v=>v.id===id)
   if (name==='inspect') return inspect(ctx,id)
+  if (name==='publish') return writeRows(ctx,a)
   if (name==='export') return download(ctx,id)
   if (name==='case') {
     const c = selected(ctx).tests.cases[+el.dataset.index]
@@ -92,12 +127,13 @@ export const sandbox = {
 export const deployments = {
   render({s}) {
     const title = head('Deployments','Validate, approve and stage each version before activation.',link('adapters','New adapter','plus'))
-    if (!s.adapters.length) return title + none()
+    if (!s.adapters.length) return title + none() + databaseRows(s)
     const detail = table(['Version','Created','Mapping','Status','Actions'],s.adapters.map(a=>[
-      button('inspect','Adapter v'+a.version,'adapters','small quiet',idAttr(a)),time(a.created),'v'+a.spec.mappingVersion,status(a.status),`<div class="controls">${actions(a,s)}</div>`
+      button('inspect','Adapter v'+a.version,'adapters','small quiet',idAttr(a)),time(a.created),'v'+a.spec.mappingVersion,status(a.status),`<div class="controls">${actions(a,s,true)}</div>`
     ]))
-    const past = s.audit.filter(e=>['request','approve','reject','stage','activate','rollback','suspend'].includes(e.action))
-    return title + panel('Release controls',detail,link('monitoring','Monitor','monitoring','small'))
+    const past = s.audit.filter(e=>['request','approve','reject','stage','activate','rollback','suspend','publish'].includes(e.action))
+    return title + panel('Release controls',detail,link('monitoring','Monitor','monitoring','small'),s.user.account?'account-releases':'')
+      + databaseRows(s)
       + (past.length ? panel('Release history',table(['Time','Adapter','Action','Actor','Details'],past.slice(0,20).map(e=>[
         time(e.time),'v'+e.version,esc(e.action),esc(e.actor.slice(0,10)),esc(e.detail)
       ]))) : '')

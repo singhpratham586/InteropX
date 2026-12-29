@@ -1,4 +1,4 @@
-"""Vercel entry point for the isolated InteropX demo. Local installs use run.py."""
+"""Vercel entry point for guest demos and private saved accounts. Local installs use run.py."""
 import base64
 import hashlib
 import http.client
@@ -137,17 +137,23 @@ def handle():
         raise Fault("Cross-site request denied.", 403)
     if request.mimetype != "application/json":
         raise Fault("Use application/json.", 415)
+    if (not os.environ.get("INTEROPX_SNAPSHOT_KEY") or os.environ.get("INTEROPX_PASSWORD")
+            or os.environ.get("INTEROPX_MAPPING_PROVIDER", "local") != "local"):
+        raise Fault("Service configuration unavailable.", 503)
+    if ("__Host-ix-account" in request.cookies or
+            request.path in {"/api/register", "/api/login", "/api/delete-account"}):
+        from api import accounts
+        return accounts.handle()
     if request.path == "/api/logout":
         response = app.json.response({})
         response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="Strict")
         return response
 
-    if (not os.environ.get("INTEROPX_SNAPSHOT_KEY") or os.environ.get("INTEROPX_PASSWORD")
-            or os.environ.get("INTEROPX_MAPPING_PROVIDER", "local") != "local"):
-        raise Fault("Demo configuration unavailable.", 503)
     envelope = decode(request.get_data())
     if not isinstance(envelope, dict):
         raise Fault("Expected a JSON object.")
+    if "accountRevision" in envelope:
+        raise Fault("Sign in again to open your saved workspace.", 401)
     snapshot, data = envelope.get("snapshot", ""), envelope.get("data", {})
     if not isinstance(data, dict) or not isinstance(snapshot, str) or len(snapshot) > MAX_SNAPSHOT:
         raise Fault("Invalid demo request.")
@@ -185,12 +191,19 @@ def handle():
 @app.post("/api/state")
 @app.post("/api/action")
 @app.post("/api/logout")
+@app.post("/api/register")
+@app.post("/api/login")
+@app.post("/api/delete-account")
 def demo():
     try:
         return handle()
     except Expired:
         return {"error": "This demo has expired. Open a new workspace.", "reset": True}, 409
     except Fault as exc:
+        if exc.status == 401 and request.path in ("/api/state", "/api/action"):
+            reply = app.json.response({"error": str(exc), "expired": True})
+            reply.delete_cookie("__Host-ix-account", path="/", secure=True, httponly=True, samesite="Strict")
+            return reply, 401
         return {"error": str(exc)}, exc.status
     except (ValueError, LookupError, TypeError, RecursionError, OverflowError, AttributeError):
         return {"error": "Invalid input. Check your record and field types."}, 400
@@ -199,7 +212,7 @@ def demo():
     except sqlite3.Error as exc:
         reference = uid()
         print(reference, type(exc).__name__, flush=True)
-        return {"error": "Demo storage unavailable. Reference " + reference}, 500
+        return {"error": "Workspace storage unavailable. Reference " + reference}, 500
 
 
 @app.errorhandler(413)

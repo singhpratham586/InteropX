@@ -47,7 +47,25 @@ aside nav a [data-count]:not(:empty){margin-left:auto;background:#3c1b19;color:#
 #bar{height:66px;border-bottom:var(--edge);display:flex;align-items:center;gap:13px;padding:0 var(--g);color:var(--muted);font-size:13px}
 #bar b{color:#dfdfe4}
 .hosted-note{display:flex;align-items:center;gap:10px;padding:10px var(--g);border-bottom:var(--edge);background:#1b1516;color:#e3d0cf;font-size:14px}
-.hosted-note .glyph{flex-shrink:0;color:var(--danger)}
+.hosted-note>.glyph{flex-shrink:0;color:var(--danger)}
+.hosted-note>span{flex:1;overflow-wrap:anywhere}
+.hosted-note.saved{background:#101d19;color:#b3d9cb}
+.hosted-note.saved>.glyph{color:var(--green)}
+.hosted-note .controls{margin-left:auto}
+#hosted-auth small{color:var(--muted);font-weight:400}
+.database-panel{scroll-margin-top:16px}
+.database-list{max-height:55vh;overflow:auto;scrollbar-width:thin}
+.database-list details{border-top:var(--edge);overflow-wrap:anywhere}
+.database-list summary,.dialog-body summary{padding-block:12px;cursor:pointer}
+.database-list summary:hover,.dialog-body summary:hover{color:var(--green)}
+.database-list pre{margin:0 0 12px}
+.account-releases .table-wrap .controls{flex-wrap:wrap}
+@media(max-width:720px){
+  .hosted-note{flex-wrap:wrap;font-size:13px}
+  .hosted-note>span{flex-basis:calc(100% - 30px)}
+  .hosted-note .controls{margin-left:26px}
+  #hosted-auth input{font-size:16px}
+}
 .model-detail{display:flex;align-items:center;gap:9px;color:var(--muted);padding:12px var(--pad);font-size:14px;border-bottom:var(--edge)}
 .model-detail .glyph{color:var(--hot);flex-shrink:0}
 #bar .slash{color:#55555c}

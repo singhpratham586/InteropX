@@ -36,7 +36,8 @@
         <h1>Field <em>guide.</em></h1>
         <p>Start with six sample customers. Follow their data from a legacy CRM into a simulated database, then see what happens when the CRM renames a field.</p>
         <p>Choose <a href="/app/dashboard">Retail Enterprise</a> in the workspace switcher. For an example using decimal currency and time zones, try Financial Services. Each workspace keeps its own mappings, approvals and records.</p>
-        <p class="note">Use public, nonpersonal samples or fictional records only. The hosted demo saves a workspace snapshot in your browser for up to 24 hours and sends it to the service for processing. Signing out or clearing site data ends access.</p>
+        <p class="note">Use public, nonpersonal samples or fictional records only. Guest workspaces live in this browser for up to 24 hours. Clearing site data ends guest access. Signing in opens a separate saved account.</p>
+        <p>On the hosted <a href="/app/dashboard">dashboard</a>, choose <strong>Create account</strong> to save your work across sessions and devices. Keep your username and password in a password manager. There is no email reset. Each sign-in lasts up to 24 hours. Sign in again to reopen your workspaces, adapters, audit log and saved rows. To permanently remove your account, open Session details and select Delete account.</p>
       </section>
       <section id="sources">
         <h2>Connectors</h2>
@@ -58,7 +59,8 @@
       <section id="release">
         <h2>Approvals and transfers</h2>
         <p>Request approval, then review the exact rules in <a href="/app/deployments">Deployments</a>. The demo administrator can perform each role. Approve, stage, and activate the version. A rejection closes that draft.</p>
-        <p>Choose <strong>Run transfer</strong>. In <a href="/app/monitoring">Monitoring</a>, inspect the execution. Repeat the transfer with unchanged records. Each primary key can be inserted only once. The second run should report six duplicates.</p>
+        <p>A simulated transfer records its results in <a href="/app/monitoring">Monitoring</a>. Repeat with unchanged records to see six duplicates.</p>
+        <p>Signed-in users can select <strong>Write to database</strong> on an active adapter in <a href="/app/deployments">Deployments</a>. Check the destination, record count and schema, then confirm. This inserts the approved output into your private SQLite table <code>production_records</code>. The original source and simulated destination stay unchanged. Exact repeats are skipped. A conflicting ID cancels the whole batch. Expand a row under Database rows to inspect the saved result.</p>
         <p>Suspension blocks further runs. Rolling back restores an approved configuration. It leaves delivered records in place.</p>
       </section>
       <section id="drift">

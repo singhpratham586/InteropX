@@ -38,7 +38,7 @@ function form(ctx,initial='json') {
         ? 'Try live block data from Koios or enter a public PostgREST table URL. Custom reads request up to 100 rows.'
         : 'Try 10 fictional customers from JSONPlaceholder or enter a public JSON URL with up to 200 records.'
       $('#instructions').innerHTML = `<label>Public HTTPS endpoint<input type="url" name="endpoint" required autocomplete="off" spellcheck="false" maxlength="500" value="${esc(example.url)}"></label>
-        <small>${hint}</small><p>Custom URLs must allow browser access without sign-in. The URL and sample go to InteropX for processing and are saved in your browser.</p>`
+        <small>${hint}</small><p>Custom URLs must allow browser access without sign-in. The URL and sample go to InteropX for processing and are saved ${ctx.s.user.account?'in your account':'in this browser'}.</p>`
     } else if (disabled) {
       $('#instructions').innerHTML = '<p class="warn">External reads require a password-protected administrator session and a server-side connection allowlist. Try a file or simulated source in demo mode.</p>'
     } else if (external) {

@@ -11,6 +11,9 @@ const views = { connectors, discovery, drift, repairs, evaluations, dashboard, m
 const modal = $('#modal')
 const hosted = !!document.querySelector('meta[name="ix-hosted"][content="true"]')
 const demoKey = 'ix.demo.v1'
+const sessions = hosted && typeof BroadcastChannel === 'function' ? new BroadcastChannel('ix.session') : null
+if (sessions) sessions.onmessage = () => location.reload()
+if (hosted) window.addEventListener('pageshow', e => { if (e.persisted) location.reload() })
 let tabSnapshot = '', tabOnly = false
 let workspace = ''
 try { workspace = localStorage.getItem('ix.workspace') || '' } catch {}
@@ -42,11 +45,16 @@ function clearSnapshot() {
   } catch { tabOnly = true }
 }
 function demoNotice() {
-  return 'Use public or synthetic samples only. ' + (tabOnly
-    ? 'Browser storage is unavailable. Reloading will reset this demo.'
-    : 'This browser saves your demo for up to 24 hours.')
+  return (tabOnly ? 'Guest demo · Reloading resets this session.' : 'Guest demo · Saved in this browser for up to 24 hours.') +
+    ' Use public or synthetic samples only.'
 }
 async function hostedRequest(path, data) {
+  const action = path.split('?')[0] === '/api/action'
+  if (state?.user.account) {
+    const body = await send(path, path === '/api/logout' ? {} : {accountRevision:state.accountRevision, data:data || {}})
+    if (path === '/api/logout' || body.user?.account || (action && data.action === 'preview' && 'preview' in body)) return body
+    throw Object.assign(new Error('Your session expired. Sign in again.'), {code:401})
+  }
   let response
   try {
     response = await send(path, {snapshot:readSnapshot(), data:data || {}})
@@ -56,6 +64,10 @@ async function hostedRequest(path, data) {
     if (path === '/api/logout') return {}
     if (path.split('?')[0] !== '/api/state') throw e
     response = await send('/api/state', {snapshot:'', data:{}})
+  }
+  if (response.user?.account) {
+    if (action) throw new Error('Your session changed in another tab. Reload this page before continuing.')
+    return response
   }
   if (path === '/api/logout') {
     clearSnapshot()
@@ -110,12 +122,63 @@ function busy(flag) {
 async function guard(fn) {
   try { await fn() } catch (e) {
     if (e.code === 401) return signIn()
+    if (hosted && state?.user.account && e.code === 409) {
+      return dialog('Reload workspace', `<p>${esc(e.message)}</p>
+        <div class="controls bottom">${button('close','Cancel')}${button('reload','Reload workspace','refresh','primary')}</div>`)
+    }
     feedback(e.message, true)
+  }
+}
+function credentials(register = false) {
+  if (!hosted || state?.user.account) return
+  const title = register ? 'Create account' : 'Sign in'
+  dialog(title, `<form class="stack" id="hosted-auth" method="post" data-mode="${register ? 'register' : 'login'}">
+    <p>Your saved workspace is separate from the guest demo. Guest changes stay in this browser.</p>
+    ${register ? '<p>Save your username and password in a password manager. There is no email recovery. Use public or fictional data only.</p>' : ''}
+    <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
+      required autofocus minlength="3" maxlength="32" pattern="[a-z0-9_\\-]{3,32}" aria-describedby="username-guide">
+      <small id="username-guide">3–32 characters. Use lowercase letters, numbers, underscores or hyphens.</small></label>
+    <label>Password<input name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}"
+      required minlength="12" maxlength="128" aria-describedby="password-guide">
+      <small id="password-guide">12–128 characters.</small></label>
+    <button class="btn primary">${title}</button>
+    ${register ? button('signin','Sign in instead',null,'quiet') : button('register','Create account',null,'quiet')}</form>`)
+}
+async function authenticate(form, data) {
+  busy(true)
+  const submit = $('button:not([type=button])', form)
+  submit.disabled = true
+  feedback(form.dataset.mode === 'register' ? 'Creating your account…' : 'Signing in…')
+  try {
+    const result = await send('/api/' + form.dataset.mode, data)
+    if (!result.user?.account || !result.accountRevision) throw new Error('Unable to open the saved workspace. Try again.')
+    modal.close()
+    form.reset()
+    clearLocal()
+    state = result
+    remember()
+    history.replaceState({}, '', '/app/dashboard')
+    shell()
+    sessions?.postMessage('changed')
+    feedback('Signed in to your saved workspace.')
+  } catch (e) {
+    feedback(e.message, true)
+    form.elements.password.select()
+  } finally {
+    submit.disabled = false
+    busy(false)
   }
 }
 function signIn() {
   state = null
   modal.close()
+  if (hosted) {
+    clearLocal()
+    workspace = ''
+    $('#shell').innerHTML = `<div class="opening">${empty('Session expired','Sign in again to access your saved workspace.',
+      button('signin','Sign in','lock','primary') + button('reload','Return to demo'),'lock')}</div>`
+    return
+  }
   $('#shell').innerHTML = `<div class="opening"><form id="login" class="stack panel pad">
     <img width="38" height="38" src="/assets/mark.svg" alt="InteropX"><h1>Sign in to InteropX</h1>
     <label>Username<input name="username" required autocomplete="username" value="admin"></label>
@@ -125,6 +188,7 @@ function signIn() {
 }
 function remember() {
   workspace = state.workspace.id
+  if (hosted && state.user.account) return
   try { localStorage.setItem('ix.workspace', workspace) } catch {}
 }
 async function load(id = workspace) {
@@ -132,7 +196,9 @@ async function load(id = workspace) {
   const seq = ++sequence
   busy(true)
   try {
-    state = await request('/api/state' + (id ? '?workspace=' + encodeURIComponent(id) : ''))
+    const result = await request('/api/state' + (id ? '?workspace=' + encodeURIComponent(id) : ''))
+    if (hosted && state?.user.name !== result.user.name) clearLocal()
+    state = result
     remember()
     shell()
   } catch (e) {
@@ -187,6 +253,10 @@ async function act(action, params = {}, next, message) {
     if (text) feedback(text)
     return result
   } catch (e) {
+    if (hosted && state?.user.account) {
+      if (e.code === 401) return signIn()
+      throw e
+    }
     if (!e.reset) throw e
     modal.close()
     state = null
@@ -197,6 +267,14 @@ async function act(action, params = {}, next, message) {
 }
 function brand() {
   return `<a class="ix-wordmark" href="/"><img src="/assets/mark.svg" width="29" height="29" alt="">InteropX</a>`
+}
+function accountBanner(user) {
+  if (!hosted) return ''
+  if (user.account) return `<div class="hosted-note saved">
+    ${icon('lock',16)}<span>Saved workspace · Signed in as <b>${esc(user.name)}</b></span>
+    <div class="controls">${button('rows','Database rows','database','small')}${button('logout','Sign out','signout','small quiet')}</div></div>`
+  return `<div class="hosted-note">${icon('clock',16)}<span>${demoNotice()}</span>
+    <div class="controls">${button('signin','Sign in',null,'small')}${button('register','Create account',null,'small primary')}</div></div>`
 }
 function shell() {
   const { workspace:w, user } = state
@@ -215,9 +293,9 @@ function shell() {
       <button class="mobile btn square quiet" data-action="menu" aria-label="Toggle navigation">${icon('menu')}</button>
       <button class="crumb-team" data-action="teams">${esc(w.name)}</button><span class="slash">/</span><b id="crumb"></b>
       <button class="search" data-action="search" aria-label="Search workspace">${icon('search',16)}<span>Search</span><kbd>${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd></button>
-      <button class="environment" data-action="account" title="Environment details">${icon('sandbox',15)}<span>Simulation</span></button>
+      <button class="environment" data-action="account" aria-label="Session details">${icon(user.account?'lock':'sandbox',15)}<span>${user.account?'Account':'Simulation'}</span></button>
     </div>
-    ${hosted ? `<div class="hosted-note" role="note">${icon('clock',16)}<span>${demoNotice()}</span></div>` : ''}
+    ${accountBanner(user)}
     <div id="content" tabindex="-1"></div></main></div>`
   paint()
 }
@@ -297,6 +375,15 @@ function palette() {
   search()
 }
 const actions = {
+  rows:()=>{
+    if (!state?.user.account) return
+    if (route() !== 'deployments') go('deployments')
+    const table = $('.database-panel')
+    table.tabIndex = -1
+    table.focus({preventScroll:true})
+    table.scrollIntoView({block:'start'})
+  },
+  signin:()=>credentials(), register:()=>credentials(true), reload:()=>location.reload(),
   retry:()=>load(), close:()=>modal.close(), guide, teams, search:palette,
   menu:() => $('#layout').classList.toggle('show-nav'),
   switch:el=>{ modal.close(); clearLocal(); return load(el.dataset.id) },
@@ -306,12 +393,24 @@ const actions = {
     <p>Creates an isolated workspace with its own connectors, proposed mapping and deployment history.</p>
     <button class="btn primary">Create workspace</button></form>`),
   account:()=>dialog('Session details', `<div class="stack"><h3>${esc(state.user.name)} · ${esc(state.user.role)}</h3>
+    ${state.user.account ? `<p>${esc(state.workspace.name)} is saved to your account. Transfers are simulated. To insert rows in your private database table, use Write to database in Deployments.</p>${link('deployments','Open deployments')}${button('removeAccount','Delete account',null,'danger')}` : `
     <p>${esc(state.workspace.name)} uses a simulated destination. A transfer only writes to this ${hosted ? 'temporary' : 'local'} workspace.</p>
     ${hosted ? `<p>${demoNotice()} Signing out clears your saved demo.</p>` : state.user.demo ? '<p>This demo is tied to your session cookie. Signing out will end access to these workspaces.</p>' : ''}
+    `}
     ${button('logout','Sign out','signout')}</div>`),
+  removeAccount:()=>{
+    if (!state?.user.account) return
+    dialog('Delete your account?', `<form id="delete-account" method="post" class="stack">
+      <p>This permanently deletes <b>${esc(state.user.name)}</b>, every saved workspace, and every database row in the account. This cannot be undone.</p>
+      <label>Current password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <div class="controls bottom">${button('close','Cancel')}<button class="btn danger">Permanently delete account</button></div></form>`)
+  },
   logout:()=>confirm('End session?',state.user.demo ? '<p>You will lose access to this demo session.</p>' : '<p>You can sign in again on this device.</p>','Sign out',async()=>{
     await request('/api/logout',{})
-    try { localStorage.removeItem('ix.workspace') } catch {}
+    if (!state.user.account) {
+      try { localStorage.removeItem('ix.workspace') } catch {}
+    }
+    sessions?.postMessage('changed')
     location.assign('/')
   })
 }
@@ -334,6 +433,18 @@ document.addEventListener('submit', e=>{
   if (!form.reportValidity()) return
   const data = Object.fromEntries(new FormData(form))
   guard(async () => {
+    if (hosted && form.id === 'hosted-auth') return authenticate(form,data)
+    if (hosted && form.id === 'delete-account' && state?.user.account) {
+      busy(true)
+      try {
+        await send('/api/delete-account', {password:data.password,confirm:true})
+        form.reset()
+        sessions?.postMessage('changed')
+        location.replace('/')
+      } catch (e) { feedback(e.message,true) }
+      finally { busy(false) }
+      return
+    }
     if (form.id === 'login') {
       await request('/api/login',data)
       return load('')
@@ -353,6 +464,7 @@ document.addEventListener('keydown', e=>{
   }
 })
 modal.addEventListener('click',e=>{ if(e.target === modal && !pending) modal.close() })
+modal.addEventListener('close',()=>{ if (!modal.open) $('#hosted-auth, #delete-account')?.remove() })
 window.addEventListener('popstate',()=>{ modal.close(); paint() })
 if (/^\/app\/?$/.test(location.pathname)) history.replaceState({}, '', '/app/dashboard')
 load()
