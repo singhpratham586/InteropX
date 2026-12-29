@@ -4,7 +4,7 @@ import { release } from './app-release.js'
 
 function runControl(s) {
   const a = s.adapters.find(v=>v.status==='active')
-  return a ? button('run','Run transfer','play','primary',`data-id="${esc(a.id)}"`) : ''
+  return a ? button('run',s.user.hosted?'Simulate transfer':'Run transfer','play','primary',`data-id="${esc(a.id)}"`) : ''
 }
 const next = s=> {
   if (s.drift.length) return link('drift','Review changes','drift','primary')
@@ -24,7 +24,7 @@ function summary(s,monitor=false) {
   ] : [
     ['Active integrations',s.adapters.filter(a=>a.status==='active').length,'deployments','deployments'],
     ['Connected systems',s.connectors.filter(c=>c.status==='connected').length,'connectors','connectors'],
-    ['Records transferred',sum('success'),'monitoring','monitoring'],
+    [s.user.account?'Simulated records':'Records transferred',sum('success'),'monitoring','monitoring'],
     ['Failed syncs',events.filter(e=>['failed','partial'].includes(e.status)).length,'warn','monitoring']
   ]
   return `<div class="metrics">${items.map(([label,value,glyph,path])=>
@@ -88,7 +88,7 @@ function timeline(ctx) {
   const data = audit?s.audit:s.executions
   const states = [...new Set(data.map(e=>audit?e.action:e.status))]
   const title = audit ? head('Audit log','Track workspace decisions, actors and version references.',button('retry','Refresh','refresh'))
-    : head('Monitoring','Live transfer results from the execution log. Updates every five seconds.',button('retry','Refresh','refresh')+runControl(s))
+    : head('Monitoring',s.user.hosted?'Simulated transfer results. Refresh to load the latest runs.':'Live transfer results from the execution log. Updates every five seconds.',button('retry','Refresh','refresh')+runControl(s))
   if (query.has('q')) local[page+'Search']=query.get('q')
   return title + (audit ? '' : summary(s,true) + (data.length?panel('Transfer volume',plot(data)):''))
     + panel(audit?'Workspace events':'Execution log','<div id="timeline"></div>',

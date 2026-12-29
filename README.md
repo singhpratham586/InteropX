@@ -6,7 +6,35 @@ InteropX helps engineers connect two systems, review how fields line up, and tes
 
 ![The InteropX mapping studio showing seven field connections](web/assets/studio.png)
 
-## Open the workspace
+## Hosted demo
+
+This branch runs the public demo with the Vercel Flask preset and Python 3.13. Set `INTEROPX_SNAPSHOT_KEY` to a randomly generated secret of at least 32 bytes in the production project settings. Leave local credentials and model settings unset. Rotating this key ends all hosted sessions.
+
+Each guest request restores a signed snapshot in a temporary SQLite database. A secure cookie binds that snapshot to the browser for up to 24 hours. Use synthetic or nonpersonal public samples only. Guest sign-out removes the browser copy.
+
+The hosted Mapping studio runs [potion-base-2M](https://huggingface.co/minishlab/potion-base-2M) locally in the browser. Choose **Suggest with AI** to compare field names. The server combines browser scores with rule-based checks. No model account is needed. See [license](web/models/LICENSE.txt) and [reproducible model export](tools/pack_matcher.py). Rebuild the assets with `python tools/pack_matcher.py PATH_TO_UPSTREAM_FILES` using NumPy, the pinned model weights and tokenizer. Use a new asset version for changed weights.
+
+Choose **Try a live source** in Connectors for two keyless examples. Custom REST and PostgREST sources must be public HTTPS endpoints that permit CORS. The browser submits the public URL and returned records to the demo service. Private database connections and hosted model API calls remain disabled.
+
+## Persistent accounts on Vercel
+
+Connect a dedicated **private** Vercel Blob store and set `INTEROPX_ACCOUNT_KEY` in production using the output of `cryptography.fernet.Fernet.generate_key()`. This is a long-lived data encryption key. Back it up separately and never change it without a data migration. The store token and encryption key belong only on the server. The deployment uses Vercel Blob API v13 for uncached reads and conditional writes.
+
+Create a username and password from the hosted dashboard. The server stores an Argon2id password hash and revocable 24-hour sessions in a separate encrypted SQLite database for each account. Each mutation commits a complete database image using the prior ETag. An out-of-date tab must reload. Sign-out retains saved data and revokes that session. Session details offers permanent removal with password confirmation. There is no email recovery.
+
+In Deployments, activate a reviewed, tested and approved adapter. **Write to database** publishes to the account's private `production_records` table. The backend verifies the approved inputs, transformations, schema versions and outputs before inserting. An existing key with different output cancels the batch. Exact retries are skipped. Source endpoints and simulated destinations are never modified.
+
+This is intended for low-volume, noncommercial use. A stored database is limited to 12 MiB before compression and 3 MiB encrypted. Every saved action uses a storage operation. [Vercel Hobby quotas](https://vercel.com/docs/vercel-blob/usage-and-pricing) are shared. There is no automatic backup or high-availability guarantee. Request throttling runs per function instance. Do not store sensitive business data.
+
+## External Neon destination
+
+The hosted **Send to Neon** action is available to signed-in users with an active, approved adapter and matching standard test evidence. It sends only server-recomputed, validated rows to the operator-managed Postgres table `interopx.records`. Personal information and secrets do not belong in this demonstration. External deliveries remain in Neon after account deletion.
+
+To configure a fresh deployment, apply [db/neon.sql](db/neon.sql) in one owner transaction in a dedicated database named `interopx`. Set a random password for `interopx_writer` separately. Only the pooled connection URI for this restricted role belongs in the production secret `INTEROPX_NEON_DSN`. Leave it unset to hide the action. The server requires TLS hostname verification and channel binding. The role can execute the publication function and cannot read or edit the tables directly.
+
+The app stores a confirmed batch ID before connecting. The PostgreSQL function commits the insert and receipt together, isolating records by account, workspace, destination template and primary key. After an interrupted response, reload and resend the same approved batch to reconcile the receipt. Exact repeats are safe. Changed values at an existing key cancel the transaction. Limits per account are 2,000 rows, 250 batches and 4 MiB of stored payloads. The [Neon Free plan](https://neon.com/pricing) also limits project usage. The simulation and account database actions send nothing to Neon.
+
+## Open the local workspace
 
 Use Python 3.11 or newer. The default application has no package installation, API key, cloud account or frontend build step.
 
@@ -64,4 +92,4 @@ Run `python tools/preview.py InteropX-preview.html` to generate a self-contained
 
 ## Operating limits
 
-Use this build for local evaluation. Startup migrates SQLite, and first sign-in seeds each profile. A workspace has one selected system pair and one active adapter. External HTTPS and PostgreSQL reads require administrator configuration. There are no production writes. Schema comparison runs on discovery and accepted events, and the workspace polls for telemetry. Batch execution runs inline with a durable checkpoint. Public hosting, remote model calls and live external systems were outside the verified environment.
+For local evaluation, startup migrates SQLite and first sign-in seeds each profile. A workspace has one selected system pair and one active adapter. Direct server-side HTTPS and PostgreSQL reads on the local installation require administrator configuration. All destination writes are simulated. Schema comparison runs on discovery and accepted events. Batch execution runs inline with a checkpoint.

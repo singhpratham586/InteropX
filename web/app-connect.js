@@ -1,30 +1,45 @@
 import { recordJSON, $, esc, json, head, panel, table, button, link, time, status, empty, icon, option } from './app-ui.js'
+import { examples } from './public-source.js'
 
 const kinds = {json:'JSON document',csv:'CSV file',xlsx:'Excel workbook',openapi:'OpenAPI JSON',webhook:'Webhook',rest:'REST API',postgres:'PostgreSQL',crm:'Simulated CRM',erp:'Simulated ERP'}
+const publicKinds = {public_rest:'Public REST API',postgrest:'PostgreSQL via PostgREST'}
+const kindLabel = kind=>publicKinds[kind] || kinds[kind] || kind
 const choose = (s,id)=>s.connectors.find(c=>c.id===id)
 const idAttr = c=>`data-id="${esc(c.id)}"`
 const schemaLink = c=>`<a class="btn small" href="/app/discovery?id=${encodeURIComponent(c.id)}">Schema</a>`
 function listing(items) {
   return table(['System','Type','Access','Status','Schema','Actions'],items.map(c=>[
-    `<div class="row">${icon(c.kind==='postgres'?'database':'connectors',16)}<b>${esc(c.name)}</b></div>`,
-    esc(kinds[c.kind]||c.kind),c.writable?'Simulated write':'Read only',status(c.status),`v${c.version} · ${c.fields.length} fields`,
+    `<div class="row">${icon(['postgres','postgrest'].includes(c.kind)?'database':'connectors',16)}<b>${esc(c.name)}</b></div>`,
+    esc(kindLabel(c.kind)),c.writable?'Simulated write':'Read only',status(c.status),`v${c.version} · ${c.fields.length} fields`,
     `<div class="controls">${button('testConnector','Test','monitoring','small',idAttr(c))}${schemaLink(c)}${button('details','Manage',null,'small',idAttr(c))}</div>`
   ]))
 }
-function form(ctx) {
+function form(ctx,initial='json') {
+  const types = Object.entries(kinds).filter(([k])=>!ctx.s.user.hosted || !['rest','postgres'].includes(k))
+  if (ctx.s.user.hosted) types.unshift(...Object.entries(publicKinds))
   ctx.dialog('Add connector',`<form id="connect" class="stack">
     <label>System name<input name="name" required maxlength="64" placeholder="Customer export" autofocus></label>
-    <label>Connector type<select name="kind">${Object.entries(kinds).map(([k,label])=>option(k,label)).join('')}</select></label>
+    <label>Connector type<select name="kind">${types.map(([k,label])=>option(k,label,initial)).join('')}</select></label>
     <div id="instructions" class="stack"></div>
     <p>Sources are read only. Use sample data and omit credentials and personal information.</p>
     <button class="btn primary">Connect and discover</button></form>`)
   const kind = $('[name=kind]')
+  const field = $('#connect [name=name]')
   const update = ()=>{
     const k = kind.value
+    if (Object.values(examples).some(e=>e.name===field.value)) field.value=''
     const external = ['rest','postgres'].includes(k)
     const disabled = external && ctx.s.user.demo
-    $('#connect button').disabled = disabled
-    if (disabled) {
+    $('#connect button.primary').disabled = disabled
+    if (examples[k]) {
+      const example=examples[k]
+      if (!field.value) field.value=example.name
+      const hint = k==='postgrest'
+        ? 'Try live block data from Koios or enter a public PostgREST table URL. Custom reads request up to 100 rows.'
+        : 'Try 10 fictional customers from JSONPlaceholder or enter a public JSON URL with up to 200 records.'
+      $('#instructions').innerHTML = `<label>Public HTTPS endpoint<input type="url" name="endpoint" required autocomplete="off" spellcheck="false" maxlength="500" value="${esc(example.url)}"></label>
+        <small>${hint}</small><p>Custom URLs must allow browser access without sign-in. The URL and sample go to InteropX for processing and are saved ${ctx.s.user.account?'in your account':'in this browser'}.</p>`
+    } else if (disabled) {
       $('#instructions').innerHTML = '<p class="warn">External reads require a password-protected administrator session and a server-side connection allowlist. Try a file or simulated source in demo mode.</p>'
     } else if (external) {
       $('#instructions').innerHTML = k==='rest'?'<label>Allowlisted HTTPS endpoint<input type="url" name="data" required placeholder="https://api.example.com/customers"></label><small>Use an approved public host. Leave out query strings and credentials.</small>':
@@ -44,7 +59,8 @@ function details(ctx,c) {
   const history=ctx.s.audit.filter(e=>e.detail.includes(c.id) || e.detail.endsWith(' '+c.name))
   const offline=c.status==='offline'
   ctx.dialog(c.name,`<div class="stack">
-    <div class="spread">${status(c.status)}<small>${esc(kinds[c.kind])} · ${c.simulated?'Simulation':'Read only'}</small></div>
+    <div class="spread">${status(c.status)}<small>${esc(kindLabel(c.kind))} · ${c.simulated?'Simulation':'Read only'}</small></div>
+    ${c.endpoint?`<small style="overflow-wrap:anywhere">${esc(c.endpoint)}</small><p>Test checks access. Discover schema refreshes the sample and checks for changes.</p>`:''}
     <div class="controls">${button('toggleConnector',offline?'Reconnect':'Take offline',offline?'refresh':'pause','',idAttr(c))}
       ${button('discover','Discover schema','discovery','',idAttr(c))}${schemaLink(c)}
       ${c.kind==='webhook'?button('webhook','Send event','play','primary',idAttr(c)):''}</div>
@@ -55,6 +71,7 @@ function details(ctx,c) {
 }
 function action(ctx,name,el) {
   if (name==='new') return form(ctx)
+  if (name==='liveSource') return form(ctx,'public_rest')
   const id = el.dataset.id, c = choose(ctx.s,id)
   if (name==='details') return details(ctx,c)
   if (name==='webhook') return ctx.dialog('Send webhook event',`<form id="webhook" class="stack">
@@ -71,6 +88,7 @@ function action(ctx,name,el) {
 async function submit(ctx,form,data) {
   if (form.getAttribute('id')==='webhook') return ctx.act('webhook',{...data,record:recordJSON(data.record)})
   const {upload,name,kind}=data
+  if (examples[kind]) return ctx.act('connector',{kind,name,endpoint:data.endpoint.trim()})
   let value=data.data || ''
   if (upload?.name) {
     if (kind==='xlsx') {
@@ -86,7 +104,8 @@ export const connectors = {
   render({s}) {
     const imports=s.connectors.filter(c=>!c.simulated)
     const samples=s.connectors.filter(c=>c.simulated)
-    return head('Connectors','Manage read access, discover contracts and inspect simulated deliveries.',button('new','Add connector','plus','primary'))
+    return head('Connectors','Manage read access, discover contracts and inspect simulated deliveries.',
+      (s.user.hosted?button('liveSource','Try a live source','connectors'):'') + button('new','Add connector','plus','primary'))
       + panel('Simulated systems',listing(samples),`<span class="muted">${samples.length} systems</span>`)
       + panel('Imported and external sources',imports.length?listing(imports):empty('No additional sources','Connect a document, spreadsheet, webhook or configured data source.',button('new','Add connector','plus'),'connectors'))
   },action,submit
