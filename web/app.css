@@ -46,6 +46,8 @@ aside nav a [data-count]:not(:empty){margin-left:auto;background:#3c1b19;color:#
 .profile small{display:block;margin-top:3px}
 #bar{height:66px;border-bottom:var(--edge);display:flex;align-items:center;gap:13px;padding:0 var(--g);color:var(--muted);font-size:13px}
 #bar b{color:#dfdfe4}
+.hosted-note{display:flex;align-items:center;gap:10px;padding:10px var(--g);border-bottom:var(--edge);background:#1b1516;color:#e3d0cf;font-size:14px}
+.hosted-note .glyph{flex-shrink:0;color:var(--danger)}
 #bar .slash{color:#55555c}
 #bar .search,.environment{display:flex;align-items:center;gap:8px;font-weight:480}
 #bar .search{margin-left:auto;background:#161619;border:var(--edge);border-radius:7px;padding:6px 8px 6px 11px;width:clamp(160px,18vw,255px);color:var(--soft)}

@@ -6,7 +6,13 @@ InteropX helps engineers connect two systems, review how fields line up, and tes
 
 ![The InteropX mapping studio showing seven field connections](web/assets/studio.png)
 
-## Open the workspace
+## Hosted demo
+
+This branch runs the public demo with the Vercel Flask preset and Python 3.13. Set `INTEROPX_SNAPSHOT_KEY` to a randomly generated secret of at least 32 bytes in the production project settings. Leave local credentials and model settings unset. Rotating this key ends all hosted sessions.
+
+Each request restores a signed snapshot in a temporary SQLite database, then discards the server copy. A secure browser cookie binds the signature to the session for up to 24 hours. A snapshot can be read and replayed by its owner, so only use synthetic data. Sign out to remove the browser copy. External connectors and paid model calls are disabled.
+
+## Open the local workspace
 
 Use Python 3.11 or newer. The default application has no package installation, API key, cloud account or frontend build step.
 

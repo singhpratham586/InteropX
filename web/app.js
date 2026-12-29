@@ -9,19 +9,77 @@ import { drift, repairs, evaluations } from './app-drift.js'
 import { connectors, discovery } from './app-connect.js'
 const views = { connectors, discovery, drift, repairs, evaluations, dashboard, monitoring, audit, sandbox, deployments, transformations, adapters, mapping,}
 const modal = $('#modal')
+const hosted = !!document.querySelector('meta[name="ix-hosted"][content="true"]')
+const demoKey = 'ix.demo.v1'
+let tabSnapshot = '', tabOnly = false
 let workspace = ''
 try { workspace = localStorage.getItem('ix.workspace') || '' } catch {}
 let state, pending = false, sequence = 0, timer
 const route = () => location.pathname.split('/')[2] || 'dashboard'
 const address = path => path + (workspace ? '?workspace=' + encodeURIComponent(workspace) : '')
 
-async function request(path, data) {
+async function send(path, data) {
   const response = await fetch(path, data ? {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
   } : { cache: 'no-store' })
   const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw Object.assign(new Error(body.error || `Request failed (${response.status})`), {code:response.status})
+  if (!response.ok) throw Object.assign(new Error(body.error || `Request failed (${response.status})`),
+    {code:response.status, reset:hosted && response.status === 409 && body.reset === true})
   return body
+}
+function readSnapshot() {
+  if (!tabOnly) {
+    try { return localStorage.getItem(demoKey) || '' } catch { tabOnly = true }
+  }
+  return tabSnapshot
+}
+function clearSnapshot() {
+  workspace = tabSnapshot = ''
+  clearLocal()
+  try {
+    localStorage.removeItem(demoKey)
+    localStorage.removeItem('ix.workspace')
+  } catch { tabOnly = true }
+}
+function demoNotice() {
+  return 'Use synthetic data only. ' + (tabOnly
+    ? 'Browser storage is unavailable. Reloading will reset this demo.'
+    : 'This browser saves your demo for up to 24 hours.')
+}
+async function hostedRequest(path, data) {
+  let response
+  try {
+    response = await send(path, {snapshot:readSnapshot(), data:data || {}})
+  } catch (e) {
+    if (!e.reset) throw e
+    clearSnapshot()
+    if (path === '/api/logout') return {}
+    if (path.split('?')[0] !== '/api/state') throw e
+    response = await send('/api/state', {snapshot:'', data:{}})
+  }
+  if (path === '/api/logout') {
+    clearSnapshot()
+    return {}
+  }
+  const {snapshot, ...result} = response
+  if (typeof snapshot !== 'string' || !snapshot) throw new Error('The demo could not save this workspace. Try again.')
+  tabSnapshot = snapshot
+  if (!tabOnly) {
+    try { localStorage.setItem(demoKey, snapshot) } catch {
+      tabOnly = true
+      try { localStorage.removeItem(demoKey) } catch {}
+      const note = $('.hosted-note span')
+      if (note) note.textContent = demoNotice()
+    }
+  }
+  return result
+}
+function request(path, data) {
+  if (!hosted) return send(path, data)
+  // Keep the snapshot read, mutation and write together across tabs.
+  return navigator.locks?.request
+    ? navigator.locks.request(demoKey, () => hostedRequest(path, data))
+    : hostedRequest(path, data)
 }
 function feedback(message, error = false) {
   const target = modal.open ? $('#dialog-feedback') : $('#feedback')
@@ -105,6 +163,13 @@ async function act(action, params = {}, next, message) {
     const text = result.message || message
     if (text) feedback(text)
     return result
+  } catch (e) {
+    if (!e.reset) throw e
+    modal.close()
+    state = null
+    busy(false)
+    await load('')
+    feedback('Your demo session expired. The action was not applied. Review the new workspace before trying again.', true)
   } finally { busy(false) }
 }
 function brand() {
@@ -129,6 +194,7 @@ function shell() {
       <button class="search" data-action="search" aria-label="Search workspace">${icon('search',16)}<span>Search</span><kbd>${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd></button>
       <button class="environment" data-action="account" title="Environment details">${icon('sandbox',15)}<span>Simulation</span></button>
     </div>
+    ${hosted ? `<div class="hosted-note" role="note">${icon('clock',16)}<span>${demoNotice()}</span></div>` : ''}
     <div id="content" tabindex="-1"></div></main></div>`
   paint()
 }
@@ -217,8 +283,8 @@ const actions = {
     <p>Creates an isolated workspace with its own connectors, proposed mapping and deployment history.</p>
     <button class="btn primary">Create workspace</button></form>`),
   account:()=>dialog('Session details', `<div class="stack"><h3>${esc(state.user.name)} · ${esc(state.user.role)}</h3>
-    <p>${esc(state.workspace.name)} uses a simulated destination. A transfer only writes to this local workspace.</p>
-    ${state.user.demo ? '<p>This demo is tied to your session cookie. Signing out will end access to these workspaces.</p>' : ''}
+    <p>${esc(state.workspace.name)} uses a simulated destination. A transfer only writes to this ${hosted ? 'temporary' : 'local'} workspace.</p>
+    ${hosted ? `<p>${demoNotice()} Signing out clears your saved demo.</p>` : state.user.demo ? '<p>This demo is tied to your session cookie. Signing out will end access to these workspaces.</p>' : ''}
     ${button('logout','Sign out','signout')}</div>`),
   logout:()=>confirm('End session?',state.user.demo ? '<p>You will lose access to this demo session.</p>' : '<p>You can sign in again on this device.</p>','Sign out',async()=>{
     await request('/api/logout',{})
@@ -269,7 +335,7 @@ if (/^\/app\/?$/.test(location.pathname)) history.replaceState({}, '', '/app/das
 load()
 
 // Poll read-heavy views only. A later user action always wins over an earlier response.
-setInterval(async()=>{
+if (!hosted) setInterval(async()=>{
   if (!state || pending || document.hidden || modal.open || !['dashboard','monitoring','audit','drift'].includes(route())) return
   if (document.activeElement?.matches('input,select,textarea')) return
   const seq=++sequence, page=route()
