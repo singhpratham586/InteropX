@@ -76,13 +76,14 @@ def prepare(db, user, workspace, data):
 
 
 def send(job):
+    import certifi
     import psycopg
 
     if not destination() or job["dest"] != destination():
         raise Fault("The Neon destination changed. Reload the workspace.", 409)
     try:
         with psycopg.connect(os.environ["INTEROPX_NEON_DSN"], connect_timeout=8,
-                             sslmode="verify-full", sslrootcert="system", channel_binding="require",
+                             sslmode="verify-full", sslrootcert=certifi.where(), channel_binding="require",
                              prepare_threshold=None) as conn:
             row = conn.execute(
                 "SELECT inserted,duplicates FROM interopx.publish(%s,%s,%s,%s,%s,%s::jsonb)",
@@ -92,8 +93,13 @@ def send(job):
                 raise Fault(RETRY, 409)
         return dict(inserted=row[0], duplicates=row[1])
     except psycopg.Error as exc:
-        # Log only the error class and SQLSTATE. A driver message can contain connection details.
-        print("Neon delivery", type(exc).__name__, exc.sqlstate, flush=True)
+        # Never log a driver message. Use fixed categories for connection diagnostics.
+        categories = ("name resolution", "translate host", "hostname", "timeout", "connection refused",
+                      "channel binding", "authentication failed", "password", "role", "endpoint",
+                      "certificate", "ssl", "dns", "network", "resolve", "server closed",
+                      "does not exist", "unrecognized", "permission denied", "cannot assign")
+        reason = next((term for term in categories if term in str(exc).lower()), "other")
+        print("Neon delivery", type(exc).__name__, exc.sqlstate, reason, flush=True)
         if exc.sqlstate == "IX001":
             raise Fault("An ID already has different values in Neon. The entire batch was rejected.", 409) from None
         if exc.sqlstate in {"IX002","IX003"}:
