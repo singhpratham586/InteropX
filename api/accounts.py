@@ -14,7 +14,7 @@ from argon2.exceptions import VerificationError
 from flask import Response, request
 from itsdangerous import BadSignature, TimestampSigner
 
-from . import access, cloudstore, production, service
+from . import access, cloudstore, neon, production, service
 from .imports import decode
 from .store import Fault, dump, migrate, now, transaction, uid
 
@@ -110,12 +110,22 @@ def new_session(db, user):
     return token
 
 
+def account_reply(db, result):
+    workspace = result["workspace"]["id"]
+    result["user"].update(account=True, hosted=True, demo=False)
+    result["accountRevision"] = db.execute("SELECT revision FROM account").fetchone()[0]
+    result.update(production.history(db, workspace))
+    result["neon"] = neon.history(db, workspace)
+    return reply(result)
+
+
 def account_action(db, user, token, envelope):
     data = envelope.get("data", {})
     if not isinstance(data, dict):
         raise Fault("Invalid action.")
     w = request.args.get("workspace")
     write = False
+    job = None
     if request.path == "/api/action":
         revision = db.execute("SELECT revision FROM account").fetchone()[0]
         if envelope.get("accountRevision") != revision or "snapshot" in envelope:
@@ -123,7 +133,13 @@ def account_action(db, user, token, envelope):
         if not w:
             raise Fault("Specify the workspace.", 400)
         write = data.get("action") != "preview"
-        if data.get("action") == "publish":
+        if data.get("action") == "publishNeon":
+            member = access.authorize(db, user, w, "run")
+            job = neon.prepare(db, user, w, data)
+            write = job is not None
+            msg = "Preparing Neon write." if job else "Neon already received this batch. No new rows were sent."
+            result = service.state(db, user, member, {"message": msg})
+        elif data.get("action") == "publish":
             member = access.authorize(db, user, w, "run")
             extras = production.publish(db, user, w, data)
             result = service.state(db, user, member, extras)
@@ -139,10 +155,32 @@ def account_action(db, user, token, envelope):
         result, cookie = service.request(db, "/api/state", token, w, {})
         if cookie is not None:
             raise Fault(EXPIRED, 401)
-    result["user"].update(account=True, hosted=True, demo=False)
-    result["accountRevision"] = db.execute("SELECT revision FROM account").fetchone()[0]
-    result.update(production.history(db, result["workspace"]["id"]))
-    return reply(result), write
+    return account_reply(db, result), write, job
+
+
+def deliver(store, identifier, path, token, job):
+    # Authorization and the immutable batch ID have already passed the account ETag check.
+    counts = neon.send(job)
+    try:
+        # Re-read so a concurrent sign-out, deletion or edit cannot be overwritten.
+        encrypted, etag = store.read()
+        if not encrypted or not etag:
+            raise Fault(EXPIRED, 401)
+        cloudstore.restore(identifier, encrypted, path)
+        with transaction(path) as db:
+            if access.identify(db, token) != job["user"]:
+                raise Fault(EXPIRED, 401)
+            member = access.authorize(db, job["user"], job["workspace"], "run")
+            message = neon.complete(db, job, counts)
+            db.execute("UPDATE account SET revision=?", (uid(),))
+            result = service.state(db, job["user"], member, {"message": message})
+            response = account_reply(db, result)
+        store.write(cloudstore.seal(identifier, path), etag)
+        return response
+    except Fault as exc:
+        if exc.status in (401, 403):
+            raise
+        raise Fault("Neon committed the batch. Reload and resend to recover the receipt safely.", 409) from None
 
 
 def handle():
@@ -193,8 +231,10 @@ def handle():
         if body is not None:
             cloudstore.restore(identifier, body, path)
         migrate(path)
+        job = None
         with transaction(path) as db:
             production.install(db)
+            neon.install(db)
             if register:
                 user = initialize(db, username, password)
             else:
@@ -216,10 +256,12 @@ def handle():
                 access.leave(db, token)
                 response, write = signed_out(), True
             else:
-                response, write = account_action(db, user, token, envelope)
+                response, write, job = account_action(db, user, token, envelope)
         if write or entering:
             # No success response until the closed SQLite file is durably committed.
             store.write(cloudstore.seal(identifier, path), etag)
+        if job:
+            response = deliver(store, identifier, path, token, job)
     if entering:
         cookie = signer().sign((identifier + ":" + token).encode()).decode()
         response.set_cookie(COOKIE, cookie, max_age=TTL, path="/",

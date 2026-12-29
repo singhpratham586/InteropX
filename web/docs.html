@@ -41,7 +41,7 @@
       </section>
       <section id="sources">
         <h2>Connectors</h2>
-        <p>Open <a href="/app/connectors">Connectors</a> to inspect the built-in systems or add JSON, CSV, Excel, an OpenAPI document or a sample webhook. All destinations are simulated.</p>
+        <p>Open <a href="/app/connectors">Connectors</a> to inspect the built-in systems or add JSON, CSV, Excel, an OpenAPI document or a sample webhook. Source connectors are read only. Choose how to deliver approved records in Deployments.</p>
         <p>In the hosted demo, select <strong>Try a live source</strong>. Choose a REST API for fictional customers from <a href="https://jsonplaceholder.typicode.com/">JSONPlaceholder</a> or PostgreSQL via PostgREST for public network statistics from <a href="https://www.koios.rest/api.html">Koios</a>. The network sample can be cached for a minute. Choose <strong>Connect and discover</strong>. Use <strong>Test</strong> to check access or <strong>Manage</strong> and <strong>Discover schema</strong> to refresh records.</p>
         <p>To use your own public source, enter an HTTPS endpoint with no credentials, query parameters or redirects. It must allow cross-origin browser reads and return up to 200 JSON records within 512 KiB. PostgREST requests the first 100 rows. URLs and samples are included in the workspace snapshot. Never enter a database password or connection string.</p>
         <p>In <a href="/app/discovery">Schema discovery</a>, compare Legacy CRM and Customer DB. Select <code>customer_id</code> and <code>clientId</code>. One is a number, the other a string.</p>
@@ -62,6 +62,11 @@
         <p>A simulated transfer records its results in <a href="/app/monitoring">Monitoring</a>. Repeat with unchanged records to see six duplicates.</p>
         <p>Signed-in users can select <strong>Write to database</strong> on an active adapter in <a href="/app/deployments">Deployments</a>. Check the destination, record count and schema, then confirm. This inserts the approved output into your private SQLite table <code>production_records</code>. The original source and simulated destination stay unchanged. Exact repeats are skipped. A conflicting ID cancels the whole batch. Expand a row under Database rows to inspect the saved result.</p>
         <p>Suspension blocks further runs. Rolling back restores an approved configuration. It leaves delivered records in place.</p>
+      </section>
+      <section id="neon">
+        <h2>External Postgres writes</h2>
+        <p>In a saved account, open <a href="/app/deployments">Deployments</a> and choose <strong>Send to Neon</strong> on your active, approved adapter. Review the tested sample, destination and batch size. Type <code>SEND</code> to enable confirmation. Only the tested output goes to the site operator’s InteropX project in <code>interopx.records</code>. Use fictional, non-sensitive data. External rows remain in Neon after you delete your InteropX account.</p>
+        <p>Check Neon receipts for the inserted and skipped counts. An existing ID with different values blocks the entire batch. If the receipt is missing after an interrupted request, reload and resend the same adapter to recover it safely. Account storage, simulated transfers and Neon delivery are separate actions.</p>
       </section>
       <section id="drift">
         <h2>Repair a rename</h2>

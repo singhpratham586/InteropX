@@ -60,7 +60,15 @@ aside nav a [data-count]:not(:empty){margin-left:auto;background:#3c1b19;color:#
 .database-list summary:hover,.dialog-body summary:hover{color:var(--green)}
 .database-list pre{margin:0 0 12px}
 .account-releases .table-wrap .controls{flex-wrap:wrap}
+.workspace .account-releases .btn.neon-action{color:#83e3bc;background:#112b24;border-color:#346852}
+.workspace .account-releases .btn.neon-action:hover{background:#1d4438;border-color:#55a987}
+.neon-receipts{scroll-margin-top:16px;overflow-wrap:anywhere}
+.workspace .neon-receipts td:last-child{white-space:normal;max-width:32ch}
+.neon-review pre{max-height:24vh;margin-top:8px}
+.neon-review #neon-consent{font-size:16px}
 @media(max-width:720px){
+  .workspace .neon-receipts td:last-child{max-width:none}
+  .workspace .account-releases .controls .btn{min-height:38px}
   .hosted-note{flex-wrap:wrap;font-size:13px}
   .hosted-note>span{flex-basis:calc(100% - 30px)}
   .hosted-note .controls{margin-left:26px}

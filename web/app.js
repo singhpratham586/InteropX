@@ -393,7 +393,9 @@ const actions = {
     <p>Creates an isolated workspace with its own connectors, proposed mapping and deployment history.</p>
     <button class="btn primary">Create workspace</button></form>`),
   account:()=>dialog('Session details', `<div class="stack"><h3>${esc(state.user.name)} · ${esc(state.user.role)}</h3>
-    ${state.user.account ? `<p>${esc(state.workspace.name)} is saved to your account. Transfers are simulated. To insert rows in your private database table, use Write to database in Deployments.</p>${link('deployments','Open deployments')}${button('removeAccount','Delete account',null,'danger')}` : `
+    ${state.user.account ? `<p>${esc(state.workspace.name)} is saved to your account. Simulated transfers stay in the workspace. Choose Write to database to insert rows into your private account table.</p>
+      ${state.neon?.enabled ? `<p>Send to Neon copies tested rows to the operator-managed project ${esc(state.neon.project)} in <code>${esc(state.neon.table)}</code>. Use only non-sensitive samples. Those rows remain after account deletion.</p>` : ''}
+      ${link('deployments','Open deployments')}${button('removeAccount','Delete account',null,'danger')}` : `
     <p>${esc(state.workspace.name)} uses a simulated destination. A transfer only writes to this ${hosted ? 'temporary' : 'local'} workspace.</p>
     ${hosted ? `<p>${demoNotice()} Signing out clears your saved demo.</p>` : state.user.demo ? '<p>This demo is tied to your session cookie. Signing out will end access to these workspaces.</p>' : ''}
     `}
@@ -401,7 +403,8 @@ const actions = {
   removeAccount:()=>{
     if (!state?.user.account) return
     dialog('Delete your account?', `<form id="delete-account" method="post" class="stack">
-      <p>This permanently deletes <b>${esc(state.user.name)}</b>, every saved workspace, and every database row in the account. This cannot be undone.</p>
+      <p>This permanently deletes <b>${esc(state.user.name)}</b>, every saved workspace, and all private database rows in this account. This cannot be undone.</p>
+      ${state.neon ? '<p class="warn">Any rows already sent to the operator-managed Neon project will remain there after account deletion.</p>' : ''}
       <label>Current password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
       <div class="controls bottom">${button('close','Cancel')}<button class="btn danger">Permanently delete account</button></div></form>`)
   },

@@ -26,6 +26,14 @@ In Deployments, activate a reviewed, tested and approved adapter. **Write to dat
 
 This is intended for low-volume, noncommercial use. A stored database is limited to 12 MiB before compression and 3 MiB encrypted. Every saved action uses a storage operation. [Vercel Hobby quotas](https://vercel.com/docs/vercel-blob/usage-and-pricing) are shared. There is no automatic backup or high-availability guarantee. Request throttling runs per function instance. Do not store sensitive business data.
 
+## External Neon destination
+
+The hosted **Send to Neon** action is available to signed-in users with an active, approved adapter and matching standard test evidence. It sends only server-recomputed, validated rows to the operator-managed Postgres table `interopx.records`. Personal information and secrets do not belong in this demonstration. External deliveries remain in Neon after account deletion.
+
+To configure a fresh deployment, apply [db/neon.sql](db/neon.sql) in one owner transaction in a dedicated database named `interopx`. Set a random password for `interopx_writer` separately. Only the pooled connection URI for this restricted role belongs in the production secret `INTEROPX_NEON_DSN`. Leave it unset to hide the action. The server requires TLS hostname verification and channel binding. The role can execute the publication function and cannot read or edit the tables directly.
+
+The app stores a confirmed batch ID before connecting. The PostgreSQL function commits the insert and receipt together, isolating records by account, workspace, destination template and primary key. After an interrupted response, reload and resend the same approved batch to reconcile the receipt. Exact repeats are safe. Changed values at an existing key cancel the transaction. Limits per account are 2,000 rows, 250 batches and 4 MiB of stored payloads. The [Neon Free plan](https://neon.com/pricing) also limits project usage. The simulation and account database actions send nothing to Neon.
+
 ## Open the local workspace
 
 Use Python 3.11 or newer. The default application has no package installation, API key, cloud account or frontend build step.
