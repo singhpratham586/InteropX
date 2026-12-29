@@ -46,10 +46,16 @@ def map_action(db, user, w, data):
         connected(a, b)
         if a["id"] == b["id"]:
             raise Fault("Select two different systems.")
-        rules = engine.recommend(a["fields"], b["fields"], configured=True)
+        if "semantic" in data:
+            rules = engine.recommend(a["fields"], b["fields"], semantic=data["semantic"])
+            count = len(a["fields"]) * len(b["fields"])
+            detail = f"On-device AI reviewed {count} field pairs. Review {len(rules)} proposed mappings."
+        else:
+            rules = engine.recommend(a["fields"], b["fields"], configured=True)
+            detail = "Review the proposed field connections."
         v = catalog.revise(db, w, a, b, rules)
         catalog.event(db, w, user, op, f"Proposed {len(rules)} mappings", v)
-        return dict(message="Review the proposed field connections.")
+        return dict(message=detail)
     a, b = current(mapping, items)
     rules = data.get("mappings", mapping["mappings"]) if op != "generate" else mapping["mappings"]
     validate(rules, a, b)

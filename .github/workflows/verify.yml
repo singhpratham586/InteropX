@@ -21,6 +21,7 @@ jobs:
           python -B -m unittest discover -s tests
           python -B -m benchmarks.run
           node tests/precision.cjs
+          node tests/hosted.cjs
           docker compose config --quiet
       - name: Prepare browser checks
         run: |

@@ -86,3 +86,36 @@ class HostedTests(unittest.TestCase):
         for kind, data in (("rest", "https://example.invalid/customers"), ("postgres", "ORDERS")):
             self.post("connector", name="External", kind=kind, data=data, status=403)
         self.assertEqual(self.post().json["adapters"], [])
+
+    def test_public_source_and_hybrid_recommendation(self):
+        state = self.post().json
+        self.workspace = state["workspace"]["id"]
+        result = self.post("connector", kind="public_rest", name="Public orders",
+                           endpoint="https://data.example.org/orders", data='[{"order_id":1}]').json
+        source = result["connectors"][-1]
+        self.assertFalse(source["writable"])
+        self.post("testConnector", id=source["id"], data='[{"order_id":2}]')
+        refreshed = self.post("discover", id=source["id"], data='[{"order_id":3}]').json
+        self.assertEqual(refreshed["connectors"][-1]["records"], [{"order_id":3}])
+        result = self.post("recommend", sourceId=state["sourceId"], targetId=state["targetId"],
+                           semantic=[[90 if i == j else 0 for i in range(7)] for j in range(7)]).json
+        self.assertEqual(len(result["mappings"]), 7)
+        self.assertIn("AI similarity", result["mappings"][0]["reason"])
+
+    def test_fixed_public_sample_does_not_forward_request_inputs(self):
+        import app as hosted
+        from unittest.mock import MagicMock
+        connection = MagicMock()
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = (b'[{"epoch_no":9,"epoch_slot":1,"abs_slot":1,'
+                                      b'"block_height":2,"block_time":3,"extra":1}]')
+        with patch.object(hosted, "_sample_expiry", 0), patch.object(hosted, "_sample_rows", None), \
+                patch.object(hosted.http.client, "HTTPSConnection", connection):
+            for _ in range(2):
+                r = self.client.get("/api/examples/network?url=https://example.org", base_url=ORIGIN)
+                self.assertEqual(r.status_code, 200)
+                self.assertNotIn("extra", r.json[0])
+            connection.assert_called_once_with("api.koios.rest", timeout=6)
+            connection.return_value.request.assert_called_once_with(
+                "GET", "/api/v1/tip", headers={"Accept":"application/json"})

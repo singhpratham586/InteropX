@@ -2,7 +2,9 @@
 from difflib import SequenceMatcher
 import re
 
+from .engine_schema import _SENSITIVE
 from .engine_validation import check_rule
+from .store import Fault
 
 _GROUPS = (
     ("client", "customer", "buyer", "purchaser", "consumer", "patron"),
@@ -29,6 +31,8 @@ _GROUPS = (
     ("major", "rupee", "rupees", "dollars"),
 )
 _ALIAS = {value: group[0] for group in _GROUPS for value in group}
+_NO_MATRIX = object()
+_ENTITIES = {"account", "client", "invoice", "order", "transaction", "supplier", "product"}
 
 
 def words(text):
@@ -81,8 +85,7 @@ def _score(a, b, left, right):
     else:
         return 0, ""
     if da and db:
-        entities = {"account", "client", "invoice", "order", "transaction", "supplier", "product"}
-        if da & entities and db & entities and not da & db & entities:
+        if da & _ENTITIES and db & _ENTITIES and not da & db & _ENTITIES:
             return 0, ""
         if len(da & db) >= 2:
             score += 4
@@ -127,15 +130,72 @@ def _operation(a, b):
     return b["type"], {}
 
 
-def suggest(source, target, method="validated"):
+def _check_semantic(matrix, sources, targets):
+    """Browser evidence is untrusted. A row describes one target in snapshot order."""
+    if not 1 <= sources <= 200 or not 1 <= targets <= 200:
+        raise Fault("On-device matching supports 1 to 200 fields per schema.")
+    if type(matrix) is not list or len(matrix) != targets or any(
+        type(row) is not list or len(row) != sources for row in matrix
+    ):
+        raise Fault("Similarity scores must match the current target and source fields.")
+    if any(type(n) is not int or not 0 <= n <= 100 for row in matrix for n in row):
+        raise Fault("Each similarity score must be an integer from 0 to 100.")
+
+
+def _leader(row):
+    """Measure separation before filtering. Never promote a runner-up by exclusion."""
+    first, second = (sorted(row, reverse=True) + [0])[:2]
+    if first >= 55 and first - second >= 8:
+        return row.index(first)
+    return None
+
+
+def _conflict(a, b, left, right):
+    if any(f.get("sensitive") or _SENSITIVE.search(f["name"]) for f in (a, b)):
+        return True
+    if a.get("references") and b.get("references") and a["references"] != b["references"]:
+        return True
+    _, ka, da = left
+    _, kb, db = right
+    # A shared "id" suffix cannot establish that two keys identify the same entity.
+    if "id" in ka | kb and ka != kb:
+        return True
+    entities = _ENTITIES | {"employee", "vendor", "organization", "payment", "shipment"}
+    for x, y in ((ka, kb), (da, db), (ka | da, kb | db)):
+        if x & entities and y & entities and not x & y & entities:
+            return True
+    return False
+
+
+def _compatible_evidence(a, b):
+    """Embedding similarity alone cannot authorize an arbitrary type conversion."""
+    start, end = a["type"], b["type"]
+    if start in {"object", "array"} or end in {"object", "array"}:
+        return False
+    if a.get("enum") or b.get("enum"):
+        if not a.get("enum") or not b.get("enum") or _operation(a, b)[0] != "enum":
+            return False
+    if {start, end} <= {"date", "datetime"}:
+        return True
+    if a.get("format") and b.get("format") and a["format"] != b["format"]:
+        return False
+    return start == end or (start == "integer" and end == "number")
+
+
+def suggest(source, target, method="validated", *, semantic=_NO_MATRIX):
     """Return at most one unambiguous source per target. Never auto-approve."""
+    if semantic is not _NO_MATRIX:
+        _check_semantic(semantic, len(source), len(target))
     inputs = {f["name"]: f for f in source}
     outputs = {f["name"]: f for f in target}
     left = [signature(f) for f in source]
     result = []
-    for b in target:
+    for j, b in enumerate(target):
         candidates = []
         right = signature(b)
+        row = semantic[j] if semantic is not _NO_MATRIX and method == "validated" else None
+        leader = _leader(row) if row is not None else None
+        supplement = None
         for i, a in enumerate(source):
             if method == "exact":
                 score = int(a["name"] == b["name"]) * 100
@@ -145,8 +205,22 @@ def suggest(source, target, method="validated"):
                 reason = "Fuzzy match"
             else:
                 score, reason = _score(a, b, left[i], right)
+                if row is not None:
+                    if _conflict(a, b, left[i], right):
+                        continue
+                    if i == leader:
+                        evidence = f"AI similarity {row[i]}% · "
+                        if score >= 60:
+                            reason = evidence + reason
+                            if score < 90:
+                                score = min(89, score + 6)
+                        elif _compatible_evidence(a, b):
+                            supplement = (min(85, row[i]), i, evidence + "Confirm business meaning")
             if score >= 60:
                 candidates.append((score, i, reason))
+        # A model-only match never displaces or obscures an existing rule candidate.
+        if not candidates and supplement:
+            candidates.append(supplement)
         candidates.sort(reverse=True)
         if not candidates:
             continue
@@ -166,7 +240,9 @@ def suggest(source, target, method="validated"):
     return result
 
 
-def recommend(source_fields, target_fields, *, configured=False):
+def recommend(source_fields, target_fields, *, configured=False, semantic=_NO_MATRIX):
+    if semantic is not _NO_MATRIX:
+        return suggest(source_fields, target_fields, semantic=semantic)
     if configured:
         from .engine_provider import configured_provider
         provider = configured_provider()

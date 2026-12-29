@@ -36,15 +36,18 @@
         <h1>Field <em>guide.</em></h1>
         <p>Start with six sample customers. Follow their data from a legacy CRM into a simulated database, then see what happens when the CRM renames a field.</p>
         <p>Choose <a href="/app/dashboard">Retail Enterprise</a> in the workspace switcher. For an example using decimal currency and time zones, try Financial Services. Each workspace keeps its own mappings, approvals and records.</p>
-        <p class="note">Use synthetic records only. The hosted demo saves a workspace snapshot in your browser for up to 24 hours and sends it to the service for processing. Signing out or clearing site data ends access. The default matcher uses local rules and makes no model calls.</p>
+        <p class="note">Use public, nonpersonal samples or fictional records only. The hosted demo saves a workspace snapshot in your browser for up to 24 hours and sends it to the service for processing. Signing out or clearing site data ends access.</p>
       </section>
       <section id="sources">
         <h2>Connectors</h2>
-        <p>Open <a href="/app/connectors">Connectors</a> to inspect the built-in systems or add JSON, CSV, Excel, an OpenAPI document or a sample webhook. The target must be a writable simulation. External sources require server configuration.</p>
+        <p>Open <a href="/app/connectors">Connectors</a> to inspect the built-in systems or add JSON, CSV, Excel, an OpenAPI document or a sample webhook. All destinations are simulated.</p>
+        <p>In the hosted demo, select <strong>Try a live source</strong>. Choose a REST API for fictional customers from <a href="https://jsonplaceholder.typicode.com/">JSONPlaceholder</a> or PostgreSQL via PostgREST for public network statistics from <a href="https://www.koios.rest/api.html">Koios</a>. The network sample can be cached for a minute. Choose <strong>Connect and discover</strong>. Use <strong>Test</strong> to check access or <strong>Manage</strong> and <strong>Discover schema</strong> to refresh records.</p>
+        <p>To use your own public source, enter an HTTPS endpoint with no credentials, query parameters or redirects. It must allow cross-origin browser reads and return up to 200 JSON records within 512 KiB. PostgREST requests the first 100 rows. URLs and samples are included in the workspace snapshot. Never enter a database password or connection string.</p>
         <p>In <a href="/app/discovery">Schema discovery</a>, compare Legacy CRM and Customer DB. Select <code>customer_id</code> and <code>clientId</code>. One is a number, the other a string.</p>
       </section>
       <section id="review">
         <h2>Mapping and testing</h2>
+        <p>In the hosted Mapping studio, choose <strong>Suggest with AI</strong> to compare field names in your browser using <a href="https://huggingface.co/minishlab/potion-base-2M">MinishLab’s potion-base-2M</a>. The first run downloads about 2.3 MB. The server combines similarity scores with field types and mapping rules. A score measures similarity, not the probability of a correct match. Check each proposal before release. If the model is unavailable, InteropX uses rules alone.</p>
         <ol>
           <li>In <a href="/app/mapping">Mapping studio</a>, inspect a connection by selecting its conversion. To change a match, click the source and target fields in sequence or drag between them. Save your edits.</li>
           <li>In <a href="/app/transformations">Transformations</a>, run a preview. The retail sample turns <code>124950</code> paise into <code>"1249.50"</code> rupees.</li>

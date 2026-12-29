@@ -56,9 +56,13 @@ def add(db, w, name, kind, records, simulated=False, writable=False, reference=N
 
 def connectors(db, w):
     items = []
-    for row in db.execute("""SELECT id,name,kind,status,simulated,writable,records FROM connectors
+    for row in db.execute("""SELECT id,name,kind,status,simulated,writable,records,
+                             CASE WHEN kind IN ('public_rest','postgrest') THEN source_ref END AS endpoint
+                             FROM connectors
                              WHERE workspace=? ORDER BY rowid""", (w,)):
         item = dict(row)
+        if item["endpoint"] is None:
+            del item["endpoint"]
         item.update(records=json.loads(row["records"]), simulated=bool(row["simulated"]),
                     writable=bool(row["writable"]))
         item["history"] = [dict(version=r[0], fields=json.loads(r[1]), created=r[2])

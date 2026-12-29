@@ -1,10 +1,13 @@
 """Vercel entry point for the isolated InteropX demo. Local installs use run.py."""
 import base64
 import hashlib
+import http.client
 import os
 import re
 import sqlite3
 import tempfile
+import threading
+import time
 import zlib
 from pathlib import Path
 
@@ -33,8 +36,15 @@ def protect(response):
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.path.startswith("/api/") or response.status_code >= 400:
+    if request.path in ("/app", "/app.html") or request.path.startswith("/app/"):
+        response.headers["Content-Security-Policy"] += "; connect-src 'self' https:"
+    if request.endpoint == "network_sample" and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+        response.headers["Vercel-CDN-Cache-Control"] = "public, max-age=60"
+    elif request.path.startswith("/api/") or response.status_code >= 400:
         response.headers["Cache-Control"] = "private, no-store"
+    elif request.path.startswith("/models/potion-v1."):
+        response.headers["Cache-Control"] = "public, max-age=2592000, immutable"
     else:
         response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
         response.headers["Vercel-CDN-Cache-Control"] = "public, max-age=86400"
@@ -53,6 +63,41 @@ def site(page="index.html"):
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+_sample_lock = threading.Lock()
+_sample_expiry, _sample_rows = 0, None
+
+
+@app.get("/api/examples/network")
+def network_sample():
+    """Fixed public PostgREST example. No caller controls the URL, headers or query."""
+    global _sample_expiry, _sample_rows
+    with _sample_lock:
+        if time.monotonic() >= _sample_expiry:
+            client = http.client.HTTPSConnection("api.koios.rest", timeout=6)
+            try:
+                client.request("GET", "/api/v1/tip", headers={"Accept": "application/json"})
+                response = client.getresponse()
+                if response.status != 200:
+                    raise ValueError
+                sample = decode(response.read(4097))
+                if not isinstance(sample, list) or len(sample)!=1 or not isinstance(sample[0], dict):
+                    raise ValueError
+                row = {key: sample[0].get(key) for key in (
+                    "epoch_no", "epoch_slot", "abs_slot", "block_height", "block_time")}
+                if not all(type(value) is int and 0 <= value < 2**53 for value in row.values()):
+                    raise ValueError
+                _sample_rows = [row]
+                _sample_expiry = time.monotonic() + 60
+            except (OSError, ValueError, Fault, http.client.HTTPException):
+                _sample_rows = None
+                _sample_expiry = time.monotonic() + 15
+            finally:
+                client.close()
+        if _sample_rows is None:
+            return {"error": "The public Koios sample is temporarily unavailable."}, 503
+        return app.json.response(_sample_rows)
 
 
 class Expired(Exception):

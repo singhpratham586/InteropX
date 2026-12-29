@@ -60,12 +60,14 @@ function render(ctx) {
   const mapped = target.fields.filter(f=>rules.some(r=>r.target===f.name && byName(source,r.source)))
   const missing = target.fields.filter(f=>f.required && !mapped.includes(f))
   const dirty = changed(ctx)
+  const supported = rules.filter(rule=>rule.reason?.startsWith('AI similarity ')).length
   return head('Mapping studio','Connect a source field to a target, or select a transformation to edit it.',
     button('history','History','clock') + button('save','Save mapping','save',dirty?'primary':'') + link('adapters','Review adapter','adapters',dirty?'':'primary'))
     + (missing.length ? `<div class="banner">${icon('warn')}<div>Required fields need a connection<p>${esc(missing.map(f=>f.name).join(', '))}</p></div>${s.drift.length ? link('repairs') : ''}</div>` : '')
     + `<section class="panel map-board">
       <header><div class="row">${icon('mapping')}<h2>Mapping v${s.mappingVersion}</h2>${dirty?status('Unsaved','warn'):status(s.mappingHistory[0].reviewed?'Reviewed':'Proposed','')}</div>
-      <div class="controls">${button('connections','Change systems','switch','quiet small')}${button('suggest','Suggest mappings','sparkle','small')}</div></header>
+      <div class="controls">${button('connections','Change systems','switch','quiet small')}${button('suggest',s.user.hosted?'Suggest with AI':'Suggest mappings','sparkle','small')}</div></header>
+      ${s.user.hosted && supported ? `<div class="model-detail">${icon('sparkle',16)}<span>On-device AI supported ${supported} of ${rules.length} connections. Select a transformation to see why.</span></div>` : ''}
       ${diagram(ctx)}
       <footer class="spread"><div class="row">${status(`${mapped.length} of ${target.fields.length} mapped`,missing.length?'warn':'good')}<span class="muted">·</span>
       <span class="muted">${rules.filter(r=>r.op!=='copy').length} transformations</span></div>
@@ -157,11 +159,12 @@ function action(ctx,name,el) {
     ctx.paint()
   }
   if (name==='save') return act('saveMapping',{mappings:draft(ctx)},undefined,'Mapping validated and saved.')
-  if (name==='suggest') return confirm('Generate a fresh proposal?', '<p>This will replace the current draft. Saved mapping versions stay in history.</p>', 'Suggest mappings',()=>act('recommend',{sourceId:s.sourceId,targetId:s.targetId},'mapping'))
+  const aboutAI = s.user.hosted ? '<p>On-device AI compares field names. InteropX combines those scores with mapping rules. The first run downloads a 2.3 MB model. If unavailable, rules still work.</p>' : ''
+  if (name==='suggest') return confirm('Generate a fresh proposal?', aboutAI + '<p>This will replace the current draft. Saved mapping versions stay in history.</p>', 'Suggest mappings',()=>act('recommend',{sourceId:s.sourceId,targetId:s.targetId},'mapping'))
   if (name==='connections') dialog('Choose systems', `<form class="stack" id="pair">
     <label>Source<select name="sourceId">${s.connectors.map(c=>option(c.id,c.name,s.sourceId)).join('')}</select></label>
     <label>Simulated target<select name="targetId">${s.connectors.filter(c=>c.writable).map(c=>option(c.id,c.name,s.targetId)).join('')}</select></label>
-    <p>A new mapping proposal replaces any unsaved edits. Earlier versions stay in history.</p>
+    ${aboutAI}<p>A new mapping proposal replaces any unsaved edits. Earlier versions stay in history.</p>
     <button class="btn primary">Suggest mappings</button></form>`)
 }
 function submit(ctx, form, data) {

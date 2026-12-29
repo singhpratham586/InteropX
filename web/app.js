@@ -42,7 +42,7 @@ function clearSnapshot() {
   } catch { tabOnly = true }
 }
 function demoNotice() {
-  return 'Use synthetic data only. ' + (tabOnly
+  return 'Use public or synthetic samples only. ' + (tabOnly
     ? 'Browser storage is unavailable. Reloading will reset this demo.'
     : 'This browser saves your demo for up to 24 hours.')
 }
@@ -148,6 +148,29 @@ async function act(action, params = {}, next, message) {
   ++sequence
   busy(true)
   try {
+    let fallback = false
+    if (hosted && action === 'recommend') {
+      const fields = id => state.connectors.find(c=>c.id===id).fields
+      feedback('Comparing field names with on-device AI…')
+      try {
+        const {match} = await import('./matcher.js')
+        params = {...params, semantic:await match(fields(params.sourceId),fields(params.targetId))}
+      } catch {
+        fallback = true
+      }
+    }
+    if (hosted && ['connector','testConnector','discover'].includes(action)) {
+      const source = action==='connector' ? params : state.connectors.find(c=>c.id===params.id)
+      if (source?.kind==='public_rest' || source?.kind==='postgrest') {
+        if (source.status==='offline') throw new Error('Reconnect this system first.')
+        feedback('Reading a fresh public sample…')
+        const {sample} = await import('./public-source.js')
+        const data = await sample(source)
+        params = action==='connector'
+          ? {name:source.name, kind:source.kind, endpoint:source.endpoint, data}
+          : {id:source.id, data}
+      }
+    }
     const result = await request(address('/api/action'), { action, ...params })
     if (action === 'preview') return result
     modal.close()
@@ -160,7 +183,7 @@ async function act(action, params = {}, next, message) {
       guide()
     } else if (next) go(next)
     else paint()
-    const text = result.message || message
+    const text = fallback ? 'On-device AI was unavailable. Review the rule-based proposal.' : result.message || message
     if (text) feedback(text)
     return result
   } catch (e) {

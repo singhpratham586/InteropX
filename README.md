@@ -10,7 +10,11 @@ InteropX helps engineers connect two systems, review how fields line up, and tes
 
 This branch runs the public demo with the Vercel Flask preset and Python 3.13. Set `INTEROPX_SNAPSHOT_KEY` to a randomly generated secret of at least 32 bytes in the production project settings. Leave local credentials and model settings unset. Rotating this key ends all hosted sessions.
 
-Each request restores a signed snapshot in a temporary SQLite database, then discards the server copy. A secure browser cookie binds the signature to the session for up to 24 hours. A snapshot can be read and replayed by its owner, so only use synthetic data. Sign out to remove the browser copy. External connectors and paid model calls are disabled.
+Each request restores a signed snapshot in a temporary SQLite database, then discards the server copy. A secure browser cookie binds the signature to the session for up to 24 hours. A snapshot can be read and replayed by its owner. Use synthetic or nonpersonal public samples only. Sign out to remove the browser copy.
+
+The hosted Mapping studio runs [potion-base-2M](https://huggingface.co/minishlab/potion-base-2M) locally in the browser. Choose **Suggest with AI** to compare field names. The server combines browser scores with rule-based checks. No model account is needed. See [license](web/models/LICENSE.txt) and [reproducible model export](tools/pack_matcher.py). Rebuild the assets with `python tools/pack_matcher.py PATH_TO_UPSTREAM_FILES` using NumPy, the pinned model weights and tokenizer. Use a new asset version for changed weights.
+
+Choose **Try a live source** in Connectors for two keyless examples. Custom REST and PostgREST sources must be public HTTPS endpoints that permit CORS. The browser submits the public URL and returned records to the demo service. Private database connections and hosted model API calls remain disabled.
 
 ## Open the local workspace
 
@@ -70,4 +74,4 @@ Run `python tools/preview.py InteropX-preview.html` to generate a self-contained
 
 ## Operating limits
 
-Use this build for local evaluation. Startup migrates SQLite, and first sign-in seeds each profile. A workspace has one selected system pair and one active adapter. External HTTPS and PostgreSQL reads require administrator configuration. There are no production writes. Schema comparison runs on discovery and accepted events, and the workspace polls for telemetry. Batch execution runs inline with a durable checkpoint. Public hosting, remote model calls and live external systems were outside the verified environment.
+For local evaluation, startup migrates SQLite and first sign-in seeds each profile. A workspace has one selected system pair and one active adapter. Direct server-side HTTPS and PostgreSQL reads on the local installation require administrator configuration. All destination writes are simulated. Schema comparison runs on discovery and accepted events. Batch execution runs inline with a checkpoint.
